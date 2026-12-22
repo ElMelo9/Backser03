@@ -1,0 +1,181 @@
+import { ScrollView } from "std-widgets.slint";
+import { C, Titulo, Ayuda, Fuerte, Boton, Tarjeta, Separador } from "base.slint";
+import { App, FilaTarea } from "datos.slint";
+
+component Celda inherits VerticalLayout {
+    in property <float> peso: 1;
+    alignment: center;
+    padding-left: 16px;
+    padding-right: 8px;
+    horizontal-stretch: peso;
+    preferred-width: 0px;
+    min-width: 0px;
+}
+
+component Cabecera inherits Text {
+    font-size: 13px;
+    font-weight: 600;
+    color: C.gris;
+    overflow: elide;
+}
+
+component Fila inherits Rectangle {
+    in property <FilaTarea> t;
+    in property <bool> ultima;
+    property <length> resto: self.width - 170px;
+    height: 72px;
+    background: zona.has-hover ? #F8FAFD : transparent;
+    border-radius: ultima ? 12px : 0px;
+    accessible-role: list-item;
+    accessible-label: t.nombre + ", " + t.estado;
+    zona := TouchArea { mouse-cursor: pointer; clicked => { App.editar-tarea(t.id); } }
+    HorizontalLayout {
+        Celda {
+            width: resto * 0.29;
+            Fuerte { text: t.nombre; overflow: elide; color: t.activa ? C.texto : C.gris; }
+            Ayuda { text: t.origen; wrap: no-wrap; overflow: elide; }
+        }
+        Celda { width: resto * 0.25; Text { text: t.destinos; font-size: 15px; color: C.texto; overflow: elide; } }
+        Celda {
+            width: resto * 0.27;
+            Text { text: t.estado; font-size: 15px; font-weight: 600; color: C.estado(t.color); overflow: elide; }
+            if t.detalle != "": Ayuda { text: t.detalle; wrap: no-wrap; overflow: elide; }
+        }
+        Celda { width: resto * 0.19; Text { text: t.proxima; font-size: 15px; color: C.texto; wrap: word-wrap; } }
+        Celda {
+            width: 170px;
+            Boton { texto: t.accion; activo: t.accion != "En cola"; pulsado => { App.accion-tarea(t.id); } }
+        }
+    }
+    if !ultima: Separador { y: parent.height - 1px; }
+}
+
+component EnCurso inherits Rectangle {
+    background: C.laguna;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 24px;
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 18px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text { text: App.cruce.nombre; font-size: 20px; font-weight: 700; color: white; overflow: elide; }
+                Text { text: App.cruce.fase; font-size: 15px; color: C.laguna-suave; overflow: elide; }
+            }
+            VerticalLayout { alignment: center; Boton { oscuro: true; texto: "Detener"; pulsado => { App.detener(); } } }
+        }
+        HorizontalLayout {
+            spacing: 20px;
+            VerticalLayout {
+                max-width: 240px;
+                Text { text: "Origen"; font-size: 13px; color: C.laguna-suave; }
+                Text { text: App.cruce.origen; font-size: 15px; font-weight: 600; color: white; overflow: elide; }
+            }
+            agua := Rectangle {
+                height: 40px;
+                horizontal-stretch: 1;
+                accessible-role: progress-indicator;
+                accessible-label: "Avance de la copia";
+                accessible-value: App.cruce.porcentaje;
+                Rectangle { x: 0; y: 28px; width: parent.width; height: 4px; border-radius: 2px; background: #2A3A6B; }
+                Rectangle { x: 0; y: 28px; width: parent.width * App.cruce.parte; height: 4px; border-radius: 2px; background: C.oro; }
+                Image {
+                    source: @image-url("../iconos/barca.svg");
+                    width: 44px;
+                    height: 32px;
+                    y: 0px;
+                    x: clamp(parent.width * App.cruce.parte - 22px, 0px, parent.width - 44px);
+                    animate x { duration: 900ms; easing: ease-out; }
+                }
+            }
+            VerticalLayout {
+                max-width: 240px;
+                Text { text: "Destino"; font-size: 13px; color: C.laguna-suave; }
+                Text { text: App.cruce.destinos; font-size: 15px; font-weight: 600; color: white; overflow: elide; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 28px;
+            alignment: start;
+            Text { text: App.cruce.porcentaje; font-size: 28px; font-weight: 700; color: white; }
+            VerticalLayout { alignment: end; padding-bottom: 3px; HorizontalLayout {
+                spacing: 28px;
+                Text { text: App.cruce.hecho; font-size: 15px; color: #D5DDF0; }
+                Text { text: App.cruce.velocidad; font-size: 15px; color: #D5DDF0; }
+                Text { text: App.cruce.faltan; font-size: 15px; color: #D5DDF0; }
+            } }
+        }
+    }
+}
+
+export component Inicio inherits ScrollView {
+    mouse-drag-pan-enabled: false;
+    VerticalLayout {
+        padding: 32px;
+        spacing: 24px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Titulo { text: "Tareas de copia"; }
+                Text { text: App.resumen-inicio; font-size: 15px; color: C.gris; overflow: elide; }
+            }
+            VerticalLayout { alignment: center; Boton { principal: true; texto: "Nueva tarea"; activo: App.servicio-activo; pulsado => { App.nueva-tarea(); } } }
+        }
+        if !App.servicio-activo: Rectangle {
+            background: #FDECEA;
+            border-radius: 12px;
+            HorizontalLayout {
+                padding: 18px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: "No se están haciendo copias"; font-size: 15px; font-weight: 700; color: #8F1D14; }
+                    Text { text: App.servicio-problema; font-size: 15px; color: #8F1D14; wrap: word-wrap; }
+                }
+                VerticalLayout { alignment: center; Boton { texto: "Iniciar el servicio"; pulsado => { App.arreglar-servicio(); } } }
+            }
+        }
+        if App.pausa != "": Rectangle {
+            background: #FFF4DC;
+            border-radius: 12px;
+            HorizontalLayout {
+                padding: 18px;
+                spacing: 16px;
+                Text { text: App.pausa; font-size: 15px; color: #6B3A00; horizontal-stretch: 1; vertical-alignment: center; wrap: word-wrap; }
+                Boton { texto: "Reanudar"; pulsado => { App.pausar(0); } }
+            }
+        }
+        if App.cruce.activo: EnCurso { }
+        if App.tareas.length == 0 && App.servicio-activo: Tarjeta {
+            VerticalLayout {
+                padding: 40px;
+                spacing: 8px;
+                alignment: center;
+                Text { text: "Todavía no hay tareas"; font-size: 18px; font-weight: 700; color: C.texto; horizontal-alignment: center; }
+                Ayuda { text: "Cree una para elegir qué carpeta copiar, a dónde y cuándo."; horizontal-alignment: center; }
+            }
+        }
+        if App.tareas.length > 0: Tarjeta {
+            VerticalLayout {
+                Rectangle {
+                    height: 42px;
+                    property <length> resto: self.width - 170px;
+                    HorizontalLayout {
+                        Celda { width: resto * 0.29; Cabecera { text: "Tarea"; } }
+                        Celda { width: resto * 0.25; Cabecera { text: "Destinos"; } }
+                        Celda { width: resto * 0.27; Cabecera { text: "Última copia"; } }
+                        Celda { width: resto * 0.19; Cabecera { text: "Próxima"; } }
+                        Celda { width: 170px; Cabecera { text: "Acción"; } }
+                    }
+                    Separador { y: parent.height - 1px; }
+                }
+                for t[i] in App.tareas: Fila { t: t; ultima: i == App.tareas.length - 1; }
+            }
+        }
+    }
+}

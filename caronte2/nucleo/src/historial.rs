@@ -49,6 +49,8 @@ pub struct Ejecucion {
     pub avisos: Vec<String>,
     /// Carpeta o página donde quedó la copia, para abrirla.
     pub lugar: String,
+    /// Discos externos que ya recibieron su copia y se pueden retirar.
+    pub retirar: Vec<String>,
 }
 
 const MAXIMO: usize = 5000;

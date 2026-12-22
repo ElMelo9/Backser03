@@ -27,6 +27,8 @@ pub fn huella_desde_disco(ruta: &Path, progreso: &Progreso) -> R<String> {
     crate::destino::huella_simple(ruta, progreso)
 }
 
+pub fn preparar_proceso() {}
+
 pub fn sin_ventana(_: &mut std::process::Command) {}
 
 pub fn proteger(texto: &str) -> R<String> {

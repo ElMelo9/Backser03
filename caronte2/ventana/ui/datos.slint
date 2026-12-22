@@ -1,0 +1,148 @@
+// Lo que la ventana muestra y lo que pide. Lo llena y lo atiende el código en Rust.
+
+export struct FilaTarea {
+    id: string, nombre: string, origen: string, destinos: string, estado: string, detalle: string,
+    color: int, proxima: string, accion: string, activa: bool,
+}
+
+export struct Cruce {
+    activo: bool, id: string, nombre: string, fase: string, origen: string, destinos: string, parte: float,
+    porcentaje: string, hecho: string, velocidad: string, faltan: string,
+}
+
+export struct FilaDestino {
+    id: string, nube: bool, ruta: string, red: bool, usuario: string, clave: string, cuenta: int, carpeta: string,
+    nota: string, color: int,
+}
+
+export struct FilaHistorial { tarea: string, inicio: string, resultado: string, color: int, tamano: string, duracion: string }
+export struct FilaPaso { nombre: string, detalle: string, tiempo: string, bien: bool }
+export struct FilaCuenta { id: string, nombre: string, titular: string, estado: string, espacio: string, color: int }
+export struct FilaPanel { nombre: string, texto: string, color: int }
+
+export global App {
+    in-out property <string> pagina: "inicio";
+    in property <string> version;
+    in property <bool> servicio-activo: true;
+    in property <string> servicio-problema;
+    // Mensaje breve abajo: 0 normal, 2 error
+    in-out property <string> aviso;
+    in-out property <int> aviso-color;
+    in-out property <bool> ocupado;
+
+    // Inicio
+    in property <string> resumen-inicio;
+    in property <Cruce> cruce;
+    in property <[FilaTarea]> tareas;
+    in property <string> pausa;
+    callback accion-tarea(string);
+    callback detener();
+    callback pausar(int);
+    callback nueva-tarea();
+    callback editar-tarea(string);
+    callback arreglar-servicio();
+
+    // Tarea
+    in-out property <string> ed-id;
+    in-out property <string> ed-nombre;
+    in-out property <bool> ed-activa: true;
+    in-out property <string> ed-origen;
+    in-out property <string> ed-excluir;
+    in-out property <bool> ed-cambios: true;
+    in-out property <int> ed-formato;
+    in property <string> ed-nota-formato;
+    in-out property <bool> ed-cifrar;
+    in property <bool> ed-clave-guardada;
+    in-out property <string> ed-clave;
+    in-out property <string> ed-clave2;
+    in-out property <bool> ed-mostrar;
+    in property <string> ed-nota-clave;
+    in property <int> ed-color-clave;
+    in-out property <[FilaDestino]> ed-destinos;
+    in property <[string]> cuentas-nombres;
+    in-out property <int> ed-horario;
+    in property <[bool]> ed-dias: [true, true, true, true, true, false, false];
+    in-out property <string> ed-hora: "20:00";
+    in-out property <string> ed-cada: "4";
+    in-out property <bool> ed-todas;
+    in-out property <string> ed-diarias: "7";
+    in-out property <string> ed-semanales: "4";
+    in-out property <string> ed-mensuales: "0";
+    in property <string> ed-resumen;
+    in-out property <string> ed-error;
+    in-out property <bool> confirmar-borrar;
+    callback cambio();
+    callback examinar-origen();
+    callback examinar-destino(int);
+    callback probar-destino(int);
+    callback destino-cambio(int);
+    callback quitar-destino(int);
+    callback agregar-destino(bool);
+    callback alternar-dia(int);
+    callback guardar-tarea();
+    callback borrar-tarea();
+
+    // Historial
+    in property <[FilaHistorial]> historial;
+    in property <[string]> filtro-tareas: ["Todas las tareas"];
+    in-out property <int> filtro-tarea;
+    in-out property <int> filtro-resultado;
+    in-out property <int> elegida: -1;
+    in property <string> h-titulo;
+    in property <string> h-fecha;
+    in property <string> h-resumen;
+    in property <[FilaPaso]> h-pasos;
+    in property <[string]> h-avisos;
+    in property <bool> h-lugar;
+    callback filtrar();
+    callback elegir(int);
+    callback abrir-lugar();
+    callback exportar();
+
+    // Ajustes
+    in property <[FilaCuenta]> cuentas;
+    callback quitar-cuenta(string);
+    in-out property <string> tg-token;
+    in property <bool> tg-token-guardado;
+    in property <[string]> tg-chats;
+    in-out property <int> tg-chat: -1;
+    in-out property <bool> tg-errores;
+    in-out property <bool> tg-atrasos;
+    in-out property <bool> tg-disco;
+    in-out property <bool> tg-diario;
+    in-out property <bool> tg-todas;
+    in-out property <bool> limitar;
+    in-out property <string> limite: "10";
+    in-out property <string> temporal;
+    in-out property <bool> al-iniciar;
+    callback detectar-chats();
+    callback probar-telegram();
+    callback examinar-temporal();
+    callback guardar-ajustes();
+    callback cambiar-inicio(bool);
+    callback importar();
+    callback guardar-archivo();
+    callback cargar-archivo();
+    callback abrir-registro();
+
+    // Vincular una cuenta: 0 cerrado, 1 datos de la app, 2 esperando el permiso
+    in-out property <int> vinculo;
+    in-out property <int> v-servicio;
+    in-out property <string> v-app;
+    in-out property <string> v-secreto;
+    in property <string> v-url;
+    in property <string> v-codigo;
+    in-out property <string> v-respuesta;
+    in-out property <string> v-error;
+    callback abrir-vinculo();
+    callback seguir-vinculo();
+    callback terminar-vinculo();
+    callback cerrar-vinculo();
+    callback abrir-pagina();
+    callback copiar-pagina();
+
+    // Resumen junto al reloj
+    in property <[FilaPanel]> panel;
+    callback abrir-ventana();
+    callback salir();
+}

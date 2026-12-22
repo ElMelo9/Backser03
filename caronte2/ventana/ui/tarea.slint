@@ -1,0 +1,246 @@
+import { ScrollView, ComboBox, LineEdit } from "std-widgets.slint";
+import { C, Titulo, Ayuda, Fuerte, Boton, Campo, Opcion, Marca, Tarjeta, Paso } from "base.slint";
+import { App, FilaDestino } from "datos.slint";
+
+component Dia inherits Rectangle {
+    in property <string> texto;
+    in property <bool> puesto;
+    callback pulsado();
+    width: 52px;
+    height: 40px;
+    border-radius: 8px;
+    border-width: foco.has-focus ? 2px : 1px;
+    border-color: foco.has-focus ? C.oro : puesto ? C.azul : #8E9BB3;
+    background: puesto ? C.azul : C.blanco;
+    accessible-role: checkbox;
+    accessible-label: root.texto;
+    accessible-checkable: true;
+    accessible-checked: root.puesto;
+    accessible-action-default => { root.pulsado(); }
+    Text { text: root.texto; font-size: 15px; font-weight: 600; color: puesto ? white : C.texto; }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if (e.text == " ") { root.pulsado(); return accept; } reject }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.pulsado(); } }
+}
+
+component Numero inherits HorizontalLayout {
+    in property <string> texto;
+    in-out property <string> valor;
+    spacing: 8px;
+    LineEdit { width: 70px; height: 40px; font-size: 15px; input-type: number; text <=> root.valor; edited => { App.cambio(); } }
+    Text { text: root.texto; font-size: 15px; color: C.texto; vertical-alignment: center; }
+}
+
+export component EditorTarea inherits VerticalLayout {
+    // Encabezado fijo: Guardar siempre a la vista
+    Rectangle {
+        background: C.fondo;
+        vertical-stretch: 0;
+        VerticalLayout {
+            padding: 32px;
+            padding-bottom: 16px;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 12px;
+                Titulo { text: App.ed-id == "" ? "Nueva tarea" : "Editar tarea"; horizontal-stretch: 1; }
+                Boton { texto: "Cancelar"; pulsado => { App.ed-error = ""; App.pagina = "inicio"; } }
+                Boton { principal: true; texto: "Guardar tarea"; activo: !App.ocupado; pulsado => { App.guardar-tarea(); } }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                Fuerte { text: "Nombre"; vertical-alignment: center; }
+                Campo { width: 320px; text <=> App.ed-nombre; placeholder-text: "Contabilidad"; edited => { App.cambio(); } }
+                if App.ed-id != "": Marca { texto: "Tarea activa"; puesta <=> App.ed-activa; cambio => { App.cambio(); } }
+            }
+            if App.ed-error != "": Rectangle {
+                background: #FDECEA;
+                border-radius: 8px;
+                HorizontalLayout { padding: 12px; Text { text: App.ed-error; color: #8F1D14; font-size: 15px; font-weight: 600; wrap: word-wrap; } }
+            }
+        }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        mouse-drag-pan-enabled: false;
+        VerticalLayout {
+            padding: 32px;
+            padding-top: 0;
+            spacing: 20px;
+            alignment: start;
+            Rectangle {
+                background: C.laguna;
+                border-radius: 12px;
+                HorizontalLayout {
+                    padding: 20px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    Text { text: App.ed-resumen; color: white; font-size: 17px; wrap: word-wrap; }
+                }
+            }
+            Tarjeta {
+                VerticalLayout {
+                    Paso {
+                        titulo: "1. Qué copiar";
+                        explicacion: [
+                            { termino: "Carpeta", texto: "Lo que se respalda, con todo lo que tenga dentro." },
+                            { termino: "No copiar", texto: "Archivos o carpetas que se ignoran, separados por punto y coma. *.tmp son temporales y ~$* los crea Office al abrir un documento." },
+                        ];
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Campo { text <=> App.ed-origen; placeholder-text: "D:\\Contabilidad"; edited => { App.cambio(); } }
+                            Boton { texto: "Examinar"; pulsado => { App.examinar-origen(); } }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Fuerte { text: "No copiar"; }
+                            Campo { text <=> App.ed-excluir; edited => { App.cambio(); } }
+                        }
+                    }
+                    Paso {
+                        titulo: "2. Cómo copiar";
+                        explicacion: [
+                            { termino: "Solo lo que cambió", texto: "Compara la carpeta con la copia anterior. Comprime los archivos nuevos y modificados, y los demás los pasa ya comprimidos. El resultado es siempre una copia completa." },
+                            { termino: "Todo cada vez", texto: "No usa la copia anterior. Tarda más." },
+                            { termino: "Formato", texto: "ZIP se abre en cualquier Windows. 7z suele ocupar menos. RAR usa el WinRAR instalado en este equipo." },
+                            { termino: "Clave", texto: "Nadie puede abrir la copia sin ella, ni siquiera en la nube." },
+                        ];
+                        Opcion { titulo: "Comprimir solo lo que cambió"; detalle: "Más rápido. Lo demás se toma de la copia anterior."; elegida: App.ed-cambios; pulsada => { App.ed-cambios = true; App.cambio(); } }
+                        Opcion { titulo: "Comprimir todo cada vez"; detalle: "Más lento. Empieza de cero en cada copia."; elegida: !App.ed-cambios; pulsada => { App.ed-cambios = false; App.cambio(); } }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Fuerte { text: "Formato"; vertical-alignment: center; }
+                            ComboBox { width: 110px; height: 40px; model: ["ZIP", "7z", "RAR"]; current-index <=> App.ed-formato; selected => { App.cambio(); } }
+                            Ayuda { text: App.ed-nota-formato; vertical-alignment: center; horizontal-stretch: 1; }
+                        }
+                        Opcion { casilla: true; titulo: "Proteger con clave"; detalle: "Si se pierde la clave, la copia no se puede recuperar."; elegida: App.ed-cifrar; pulsada => { App.ed-cifrar = !App.ed-cifrar; App.cambio(); } }
+                        if App.ed-cifrar: Rectangle {
+                            border-width: 1px;
+                            border-color: #C9D2E2;
+                            border-radius: 8px;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        Fuerte { text: "Clave"; }
+                                        Campo { input-type: App.ed-mostrar ? text : password; text <=> App.ed-clave; placeholder-text: App.ed-clave-guardada ? "Clave guardada" : ""; edited => { App.cambio(); } }
+                                    }
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        Fuerte { text: "Repita la clave"; }
+                                        Campo { input-type: App.ed-mostrar ? text : password; text <=> App.ed-clave2; placeholder-text: App.ed-clave-guardada ? "Clave guardada" : ""; edited => { App.cambio(); } }
+                                    }
+                                }
+                                Marca { texto: "Mostrar la clave"; puesta <=> App.ed-mostrar; }
+                                Text { text: App.ed-nota-clave; color: C.estado(App.ed-color-clave); font-size: 13px; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                    Paso {
+                        titulo: "3. A dónde";
+                        explicacion: [
+                            { termino: "Carpeta o disco", texto: "Cualquier ruta que Windows pueda abrir: un disco externo, otra carpeta o una carpeta de red como \\\\servidor\\carpeta." },
+                            { termino: "Nube", texto: "Sube directo a Dropbox o Google Drive, sin instalar sus programas. Las cuentas se vinculan en Ajustes." },
+                            { termino: "Varios destinos", texto: "Todos reciben la misma copia. Si uno falla, los demás siguen." },
+                        ];
+                        for d[i] in App.ed-destinos: Rectangle {
+                            border-width: 1px;
+                            border-color: #C9D2E2;
+                            border-radius: 8px;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    Fuerte { text: d.nube ? "Nube" : "Carpeta o disco"; horizontal-stretch: 1; vertical-alignment: center; }
+                                    Boton { texto: "Quitar"; pulsado => { App.quitar-destino(i); } }
+                                }
+                                if !d.nube: HorizontalLayout {
+                                    spacing: 12px;
+                                    Campo { text <=> d.ruta; placeholder-text: "H:\\Respaldos"; edited => { App.destino-cambio(i); } accepted => { App.probar-destino(i); } }
+                                    Boton { texto: "Examinar"; pulsado => { App.examinar-destino(i); } }
+                                    if !d.red: Boton { texto: "Probar"; pulsado => { App.probar-destino(i); } }
+                                }
+                                if d.red: HorizontalLayout {
+                                    spacing: 12px;
+                                    Campo { text <=> d.usuario; placeholder-text: "Usuario de red (SERVIDOR\\usuario)"; }
+                                    Campo { text <=> d.clave; placeholder-text: "Clave"; input-type: password; }
+                                    Boton { texto: "Probar"; pulsado => { App.probar-destino(i); } }
+                                }
+                                if d.nube: HorizontalLayout {
+                                    spacing: 12px;
+                                    ComboBox { min-width: 200px; height: 40px; model: App.cuentas-nombres; current-index <=> d.cuenta; selected => { App.destino-cambio(i); } }
+                                    Campo { text <=> d.carpeta; placeholder-text: "/Respaldos"; edited => { App.destino-cambio(i); } }
+                                }
+                                if d.nota != "": Text { text: d.nota; color: C.estado(d.color); font-size: 13px; wrap: word-wrap; }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 12px;
+                            Boton { texto: "Agregar carpeta o disco"; pulsado => { App.agregar-destino(false); } }
+                            Boton { texto: "Agregar nube"; pulsado => { App.agregar-destino(true); } }
+                        }
+                    }
+                    Paso {
+                        titulo: "4. Cuándo";
+                        explicacion: [
+                            { termino: "Días y hora", texto: "Copia los días marcados, a esa hora." },
+                            { termino: "Cada varias horas", texto: "Repite durante todo el día. Sirve para datos que cambian mucho." },
+                            { termino: "Al conectar el disco", texto: "Empieza sola cuando enchufa el disco externo elegido en el paso 3." },
+                        ];
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Opcion { horizontal-stretch: 1; titulo: "Días y hora"; elegida: App.ed-horario == 0; pulsada => { App.ed-horario = 0; App.cambio(); } }
+                            Opcion { horizontal-stretch: 1; titulo: "Cada varias horas"; elegida: App.ed-horario == 1; pulsada => { App.ed-horario = 1; App.cambio(); } }
+                            Opcion { horizontal-stretch: 1; titulo: "Al conectar el disco"; elegida: App.ed-horario == 2; pulsada => { App.ed-horario = 2; App.cambio(); } }
+                        }
+                        if App.ed-horario == 0: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            for n[i] in ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]: Dia { texto: n; puesto: App.ed-dias[i]; pulsado => { App.alternar-dia(i); } }
+                            Fuerte { text: "  a las"; vertical-alignment: center; }
+                            LineEdit { width: 80px; height: 40px; font-size: 15px; text <=> App.ed-hora; edited => { App.cambio(); } }
+                        }
+                        if App.ed-horario == 1: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Fuerte { text: "Cada"; vertical-alignment: center; }
+                            Numero { valor <=> App.ed-cada; texto: "horas"; }
+                        }
+                        Ayuda { text: App.ed-horario == 2 ? "Empieza en cuanto Windows reconoce el disco." : "Si el equipo estaba apagado a esa hora, la copia se hace al encenderlo."; }
+                    }
+                    Paso {
+                        titulo: "5. Cuánto guardar";
+                        ultimo: true;
+                        explicacion: [
+                            { termino: "Todas", texto: "Nunca borra copias. El destino se irá llenando." },
+                            { termino: "Solo las últimas", texto: "7 diarias son las de los últimos 7 días con copia; 4 semanales, una por cada una de las últimas 4 semanas. Las demás se borran, pero solo después de verificar la copia nueva. La última nunca se borra." },
+                        ];
+                        Opcion { titulo: "Todas, sin límite"; detalle: "Nunca borra copias."; elegida: App.ed-todas; pulsada => { App.ed-todas = true; App.cambio(); } }
+                        Opcion { titulo: "Solo las últimas"; detalle: "Borra las más viejas después de verificar la nueva."; elegida: !App.ed-todas; pulsada => { App.ed-todas = false; App.cambio(); } }
+                        if !App.ed-todas: HorizontalLayout {
+                            alignment: start;
+                            spacing: 24px;
+                            Numero { valor <=> App.ed-diarias; texto: "diarias"; }
+                            Numero { valor <=> App.ed-semanales; texto: "semanales"; }
+                            Numero { valor <=> App.ed-mensuales; texto: "mensuales"; }
+                        }
+                    }
+                }
+            }
+            if App.ed-id != "": HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                if !App.confirmar-borrar: Boton { texto: "Borrar esta tarea"; pulsado => { App.confirmar-borrar = true; } }
+                if App.confirmar-borrar: Text { text: "¿Borrar la tarea? Las copias ya hechas se conservan."; font-size: 15px; color: C.texto; vertical-alignment: center; }
+                if App.confirmar-borrar: Boton { texto: "Sí, borrar"; pulsado => { App.borrar-tarea(); } }
+                if App.confirmar-borrar: Boton { texto: "No"; pulsado => { App.confirmar-borrar = false; } }
+            }
+        }
+    }
+}

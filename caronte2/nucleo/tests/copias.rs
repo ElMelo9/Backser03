@@ -136,7 +136,7 @@ fn zip_reutiliza_lo_que_no_cambio() {
 
 #[test]
 fn zip_con_clave_reutiliza_y_7zip_lo_abre() {
-    let mut b = Banco::nuevo(Formato::Zip, "clave larga ñ 123");
+    let mut b = Banco::nuevo(Formato::Zip, "clave larga & 123");
     b.copiar_bien();
     cambiar_origen(&b);
     let e = b.copiar_bien();
@@ -144,7 +144,7 @@ fn zip_con_clave_reutiliza_y_7zip_lo_abre() {
     if siete().is_some() {
         // Otro programa, escrito por otros, debe poder abrirlo.
         let archivo = b.t.0.join("disco").join(&e.archivo);
-        con_7z(&["t", "-pclave larga ñ 123", &archivo.to_string_lossy()]);
+        con_7z(&["t", "-pclave larga & 123", &archivo.to_string_lossy()]);
         let mala = std::process::Command::new(siete().unwrap()).args(["t", "-pmala"]).arg(&archivo).output().unwrap();
         assert!(!mala.status.success());
     }
@@ -196,7 +196,7 @@ fn siete_z_con_clave_y_actualizacion() {
     if siete().is_none() {
         return;
     }
-    for clave in ["", "clave de prueba 1"] {
+    for clave in ["", "clave de prueba ñ 1"] {
         let mut b = Banco::nuevo(Formato::SieteZ, clave);
         b.copiar_bien();
         cambiar_origen(&b);
@@ -205,6 +205,27 @@ fn siete_z_con_clave_y_actualizacion() {
         if !clave.is_empty() {
             let s = std::process::Command::new(siete().unwrap()).args(["l", "-pmala"]).arg(&archivo).output().unwrap();
             assert!(!s.status.success() && !String::from_utf8_lossy(&s.stdout).contains("informe"), "los nombres deben ir cifrados");
+        }
+    }
+}
+
+/// Necesita el programa de RAR: CARONTE_RAR=/ruta/rar cargo test
+#[test]
+fn rar_con_clave_y_actualizacion() {
+    let Some(rar) = std::env::var_os("CARONTE_RAR") else { return };
+    for clave in ["", "clave de prueba 1"] {
+        let mut b = Banco::nuevo(Formato::Rar, clave);
+        for vuelta in 0..2 {
+            if vuelta == 1 {
+                cambiar_origen(&b);
+            }
+            let s = b.copiar();
+            assert_eq!(s.ejecucion.resultado, Resultado::Correcta, "{:?}", s.ejecucion);
+            let d = Temporal::nueva();
+            let r = std::process::Command::new(&rar).args(["x", "-y", &format!("-p{}", if clave.is_empty() { "-" } else { clave })])
+                .env("LC_ALL", "C.UTF-8").arg(b.t.0.join("disco").join(&s.ejecucion.archivo)).arg(format!("{}/", d.0.display())).output().unwrap();
+            assert!(r.status.success());
+            assert_eq!(origen(&d.0), origen(&b.t.0.join("origen")));
         }
     }
 }

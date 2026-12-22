@@ -1,0 +1,22 @@
+[package]
+name = "caronte-servicio"
+version.workspace = true
+edition.workspace = true
+
+[features]
+# Permite dirigir las nubes a un servidor de prueba con CARONTE_SERVIDOR.
+pruebas = []
+
+[dependencies]
+nucleo = { path = "../nucleo" }
+log.workspace = true
+chrono.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.8"
+
+[target.'cfg(windows)'.build-dependencies]
+
+[build-dependencies]
+winresource = "0.1"

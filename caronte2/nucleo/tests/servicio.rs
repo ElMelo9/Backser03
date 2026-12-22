@@ -124,6 +124,10 @@ fn no_acepta_tareas_incompletas() {
     assert!(caso(&|t| t.horario = Horario::Dias { dias: [false; 7], hora: "20:00".into() }).contains("día"));
     assert!(caso(&|t| t.horario = Horario::Dias { dias: [true; 7], hora: "25:00".into() }).contains("hora"));
     assert!(caso(&|t| t.guardar = Guardar { todas: false, diarias: 0, semanales: 0, mensuales: 0 }).contains("cuántas"));
+    assert!(caso(&|t| t.clave = "contraseña".into()).contains("sin acentos"));
+    let mut con_siete = b.tarea();
+    (con_siete.formato, con_siete.clave) = (Formato::SieteZ, "contraseña".into());
+    assert!(con_siete.validar().is_ok());
     let o = b.tarea().origen;
     assert!(caso(&|t| t.destinos = vec![Destino::Ruta { id: "".into(), ruta: format!("{o}/"), volumen: None, usuario: "".into(), clave: "".into() }]).contains("misma"));
     b.bien(Peticion::GuardarTarea(b.tarea()));

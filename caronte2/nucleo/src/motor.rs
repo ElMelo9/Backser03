@@ -188,6 +188,9 @@ fn copiar(
                 }
                 en_carpeta |= l.carpeta.is_some();
                 estado.copias.push(copia);
+                if matches!(l.destino, Destino::Ruta { volumen: Some(v), .. } if v.externo) {
+                    e.retirar.push(l.nombre.clone());
+                }
                 guardadas += 1;
                 limpiar_viejas(t, l, estado, p, e);
             }

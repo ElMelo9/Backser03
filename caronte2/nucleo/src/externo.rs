@@ -72,7 +72,7 @@ pub fn crear(
                 std::fs::copy(a, salida).con(|| "No se pudo leer la copia anterior".into())?;
             }
             // u: agrega y actualiza. -as: quita lo que ya no está en la lista.
-            c.args(["u", "-as", "-r-", "-m3", "-dh", "-y", "-o+", "-scul", "-idc"]);
+            c.args(["u", "-as", "-r-", "-m3", "-dh", "-y", "-o+", "-scul", "-scfr", "-idc"]);
             if !clave.is_empty() {
                 c.arg("-hp");
             }
@@ -101,7 +101,7 @@ pub fn verificar(formato: Formato, archivo: &Path, clave: &str, progreso: &Progr
     match formato {
         Formato::SieteZ => c.args(["t", "-y", "-bb0", "-bsp1", "-sccUTF-8"]).arg(archivo),
         _ => {
-            c.args(["t", "-y", "-idc"]);
+            c.args(["t", "-y", "-idc", "-scfr"]);
             if !clave.is_empty() {
                 c.arg("-p");
             }
@@ -149,6 +149,9 @@ fn final_de(texto: &str) -> String {
 /// Ejecuta sin ventana, escribe la clave por la entrada, sigue el porcentaje y atiende la detención.
 fn ejecutar(mut c: Command, clave: &str, veces_clave: usize, progreso: &Progreso) -> R<(i32, String)> {
     crate::plataforma::sin_ventana(&mut c);
+    if cfg!(not(windows)) {
+        c.env("LC_ALL", "C.UTF-8");
+    }
     let mut hijo = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()
         .con(|| "No se pudo iniciar el compresor".into())?;
     if let Some(mut entrada) = hijo.stdin.take() {

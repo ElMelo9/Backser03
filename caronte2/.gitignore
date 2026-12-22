@@ -1,3 +1,5 @@
 /target/
 /instalador/salida/
 /instalador/descargas/
+# El .gitignore de la raíz ignora *.lock; este sí se guarda.
+!Cargo.lock

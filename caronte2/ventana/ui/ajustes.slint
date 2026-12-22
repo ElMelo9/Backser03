@@ -1,0 +1,168 @@
+import { ScrollView, ComboBox, LineEdit, AboutSlint } from "std-widgets.slint";
+import { C, Titulo, Ayuda, Fuerte, Boton, Campo, Marca, Opcion, Tarjeta, Paso } from "base.slint";
+import { App } from "datos.slint";
+
+export component Ajustes inherits VerticalLayout {
+    Rectangle {
+        vertical-stretch: 0;
+        HorizontalLayout {
+            padding: 32px;
+            padding-bottom: 16px;
+            Titulo { text: "Ajustes"; horizontal-stretch: 1; }
+            Boton { principal: true; texto: "Guardar"; activo: !App.ocupado; pulsado => { App.guardar-ajustes(); } }
+        }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        mouse-drag-pan-enabled: false;
+        VerticalLayout {
+            padding: 32px;
+            padding-top: 0;
+            alignment: start;
+            Tarjeta {
+                VerticalLayout {
+                    Paso {
+                        titulo: "Cuentas de nube";
+                        if App.cuentas.length == 0: Text { text: "No hay cuentas vinculadas."; font-size: 15px; color: C.gris; }
+                        for c in App.cuentas: HorizontalLayout {
+                            spacing: 16px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Fuerte { text: c.nombre + (c.titular == "" ? "" : "  ·  " + c.titular); overflow: elide; }
+                                Text { text: c.estado; font-size: 13px; font-weight: 600; color: C.estado(c.color); wrap: word-wrap; }
+                            }
+                            Ayuda { text: c.espacio; vertical-alignment: center; wrap: no-wrap; }
+                            Boton { texto: "Quitar"; pulsado => { App.quitar-cuenta(c.id); } }
+                        }
+                        HorizontalLayout { alignment: start; Boton { texto: "Vincular una cuenta"; pulsado => { App.abrir-vinculo(); } } }
+                    }
+                    Paso {
+                        titulo: "Avisos por Telegram";
+                        explicacion: [
+                            { termino: "Crear el bot", texto: "En Telegram, escriba a @BotFather, envíe /newbot y siga los pasos. Pegue aquí el token que le da." },
+                            { termino: "Elegir a quién avisar", texto: "Mande cualquier mensaje a su bot, o agréguelo a un grupo y escriba ahí. Luego pulse Detectar y elija la conversación." },
+                        ];
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                spacing: 6px;
+                                horizontal-stretch: 2;
+                                Fuerte { text: "Token del bot"; }
+                                Campo { input-type: password; text <=> App.tg-token; placeholder-text: App.tg-token-guardado ? "Token guardado" : "123456789:AAH..."; }
+                            }
+                            VerticalLayout {
+                                spacing: 6px;
+                                Fuerte { text: "Enviar a"; }
+                                ComboBox { min-width: 200px; height: 40px; model: App.tg-chats; current-index <=> App.tg-chat; }
+                            }
+                            VerticalLayout { alignment: end; Boton { texto: "Detectar"; pulsado => { App.detectar-chats(); } } }
+                        }
+                        VerticalLayout {
+                            Marca { texto: "Cuando hay un error"; puesta <=> App.tg-errores; }
+                            Marca { texto: "Cuando una tarea se atrasa"; puesta <=> App.tg-atrasos; }
+                            Marca { texto: "Cuando falta conectar un disco"; puesta <=> App.tg-disco; }
+                            Marca { texto: "Resumen diario, a las 8:00"; puesta <=> App.tg-diario; }
+                            Marca { texto: "Cada copia correcta"; puesta <=> App.tg-todas; }
+                        }
+                        HorizontalLayout { alignment: start; Boton { texto: "Enviar mensaje de prueba"; pulsado => { App.probar-telegram(); } } }
+                    }
+                    Paso {
+                        titulo: "Rendimiento";
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            VerticalLayout { alignment: center; Marca { texto: "Limitar la subida a la nube en horario de oficina"; puesta <=> App.limitar; } }
+                            LineEdit { width: 70px; height: 40px; font-size: 15px; input-type: number; text <=> App.limite; enabled: App.limitar; }
+                            Text { text: "Mbps"; font-size: 15px; color: C.texto; vertical-alignment: center; }
+                        }
+                        Ayuda { text: "De lunes a viernes, de 8:00 a 18:00."; }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Fuerte { text: "Carpeta temporal"; }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Campo { text <=> App.temporal; placeholder-text: "La de CaronteSync"; }
+                                Boton { texto: "Examinar"; pulsado => { App.examinar-temporal(); } }
+                            }
+                            Ayuda { text: "Necesita espacio para la copia comprimida más grande mientras se lleva a los destinos."; }
+                        }
+                    }
+                    Paso {
+                        titulo: "Windows";
+                        Marca { texto: "Mostrar el icono junto al reloj al iniciar sesión"; puesta <=> App.al-iniciar; cambio => { App.cambiar-inicio(App.al-iniciar); } }
+                        Ayuda { text: "Las copias se hacen aunque nadie inicie sesión."; }
+                    }
+                    Paso {
+                        titulo: "Configuración";
+                        ultimo: true;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 12px;
+                            Boton { texto: "Traer de CaronteSync 1.x"; pulsado => { App.importar(); } }
+                            Boton { texto: "Guardar en un archivo"; pulsado => { App.guardar-archivo(); } }
+                            Boton { texto: "Cargar de un archivo"; pulsado => { App.cargar-archivo(); } }
+                        }
+                        Ayuda { text: "El archivo no incluye claves ni permisos de las nubes."; }
+                        HorizontalLayout { alignment: start; Boton { texto: "Abrir el registro"; pulsado => { App.abrir-registro(); } } }
+                        HorizontalLayout { alignment: start; AboutSlint { width: 120px; height: 70px; } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Vincular una cuenta, sobre la ventana.
+export component Vincular inherits Rectangle {
+    background: #0B1430A0;
+    TouchArea { }
+    Rectangle {
+        width: 560px;
+        height: caja.preferred-height;
+        background: C.blanco;
+        border-radius: 12px;
+        caja := VerticalLayout {
+            padding: 28px;
+            spacing: 14px;
+            Text { text: "Vincular una cuenta"; font-size: 20px; font-weight: 700; color: C.texto; }
+            if App.vinculo == 1: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Opcion { horizontal-stretch: 1; titulo: "Dropbox"; elegida: App.v-servicio == 0; pulsada => { App.v-servicio = 0; } }
+                    Opcion { horizontal-stretch: 1; titulo: "Google Drive"; elegida: App.v-servicio == 1; pulsada => { App.v-servicio = 1; } }
+                }
+                Ayuda { text: App.v-servicio == 0
+                    ? "Use la app que creó en dropbox.com/developers/apps, con el permiso files.content.write marcado. Puede ser la misma de la versión 1.x."
+                    : "Use un cliente OAuth de Google Cloud del tipo «TVs y dispositivos de entrada limitada», con la API de Google Drive habilitada."; }
+                VerticalLayout { spacing: 6px; Fuerte { text: App.v-servicio == 0 ? "App key" : "ID de cliente"; } Campo { text <=> App.v-app; } }
+                if App.v-servicio == 1: VerticalLayout { spacing: 6px; Fuerte { text: "Secreto del cliente"; } Campo { text <=> App.v-secreto; input-type: password; } }
+            }
+            if App.vinculo == 2: VerticalLayout {
+                spacing: 12px;
+                Text { text: App.v-codigo == "" ? "1. Abra esta página, en este equipo o en otro, y acepte el permiso." : "1. Abra esta página, en este equipo, en otro o en el teléfono."; font-size: 15px; color: C.texto; wrap: word-wrap; }
+                Rectangle { background: C.fondo; border-radius: 8px; HorizontalLayout { padding: 12px; Text { text: App.v-url; font-size: 13px; color: C.texto; wrap: char-wrap; } } }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 12px;
+                    Boton { texto: "Abrir la página"; pulsado => { App.abrir-pagina(); } }
+                    Boton { texto: "Copiar la dirección"; pulsado => { App.copiar-pagina(); } }
+                }
+                if App.v-codigo != "": Text { text: "2. Escriba este código:"; font-size: 15px; color: C.texto; }
+                if App.v-codigo != "": Text { text: App.v-codigo; font-size: 28px; font-weight: 700; color: C.azul; }
+                if App.v-codigo != "": Ayuda { text: "Esta ventana sigue sola cuando acepte el permiso."; }
+                if App.v-codigo == "": Text { text: "2. Pegue aquí el código que le muestra Dropbox."; font-size: 15px; color: C.texto; }
+                if App.v-codigo == "": Campo { text <=> App.v-respuesta; accepted => { App.terminar-vinculo(); } }
+            }
+            if App.v-error != "": Text { text: App.v-error; font-size: 15px; font-weight: 600; color: C.estado(2); wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 12px;
+                Boton { texto: "Cancelar"; pulsado => { App.cerrar-vinculo(); } }
+                if App.vinculo == 1: Boton { principal: true; texto: "Seguir"; activo: !App.ocupado; pulsado => { App.seguir-vinculo(); } }
+                if App.vinculo == 2 && App.v-codigo == "": Boton { principal: true; texto: "Vincular"; activo: !App.ocupado; pulsado => { App.terminar-vinculo(); } }
+            }
+        }
+    }
+}

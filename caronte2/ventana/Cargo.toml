@@ -1,0 +1,29 @@
+[package]
+name = "ventana"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "CaronteSync"
+path = "src/main.rs"
+
+[dependencies]
+nucleo = { path = "../nucleo" }
+serde_json.workspace = true
+chrono.workspace = true
+# Dibujo por software: funciona sin tarjeta gráfica y por escritorio remoto.
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
+rfd = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = { version = "0.28", default-features = false }
+tauri-winrt-notification = "0.8"
+png = "0.18"
+windows = { version = "0.62", features = [
+    "Win32_Foundation", "Win32_System_Threading", "Win32_System_Registry", "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging", "Win32_Security",
+] }
+
+[build-dependencies]
+slint-build = "1.19"
+winresource = "0.1"

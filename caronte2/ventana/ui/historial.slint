@@ -1,0 +1,96 @@
+import { ScrollView, ComboBox, ListView } from "std-widgets.slint";
+import { C, Titulo, Ayuda, Fuerte, Boton, Tarjeta, Separador } from "base.slint";
+import { App, FilaHistorial } from "datos.slint";
+
+component Texto inherits Text {
+    font-size: 15px;
+    color: C.texto;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Fila inherits Rectangle {
+    in property <FilaHistorial> h;
+    in property <bool> elegida;
+    in property <bool> cabecera;
+    callback pulsada();
+    height: cabecera ? 42px : 50px;
+    background: elegida ? C.azul-suave : zona.has-hover ? #F8FAFD : transparent;
+    accessible-role: list-item;
+    accessible-label: h.tarea + ", " + h.inicio + ", " + h.resultado;
+    accessible-action-default => { root.pulsada(); }
+    zona := TouchArea { enabled: !cabecera; mouse-cursor: pointer; clicked => { root.pulsada(); } }
+    property <length> util: self.width - 32px;
+    property <length> t: cabecera ? 13px : 15px;
+    property <color> c: cabecera ? C.gris : C.texto;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Texto { width: util * 0.30; text: h.tarea; font-weight: 600; font-size: t; color: c; }
+        Texto { width: util * 0.23; text: h.inicio; font-size: t; color: c; font-weight: cabecera ? 600 : 400; }
+        Texto { width: util * 0.19; text: h.resultado; font-weight: 600; font-size: t; color: cabecera ? C.gris : C.estado(h.color); }
+        Texto { width: util * 0.14; text: h.tamano; horizontal-alignment: right; font-size: t; color: c; font-weight: cabecera ? 600 : 400; }
+        Texto { width: util * 0.14; text: h.duracion; horizontal-alignment: right; font-size: t; color: c; font-weight: cabecera ? 600 : 400; }
+    }
+    Separador { y: parent.height - 1px; }
+}
+
+export component Historial inherits VerticalLayout {
+    padding: 32px;
+    spacing: 24px;
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 12px;
+        Titulo { text: "Historial"; horizontal-stretch: 1; }
+        ComboBox { width: 210px; height: 40px; model: App.filtro-tareas; current-index <=> App.filtro-tarea; selected => { App.filtrar(); } }
+        ComboBox { width: 180px; height: 40px; model: ["Todos los resultados", "Correctas", "Con error"]; current-index <=> App.filtro-resultado; selected => { App.filtrar(); } }
+        Boton { texto: "Exportar a Excel"; pulsado => { App.exportar(); } }
+    }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 24px;
+        Tarjeta {
+            horizontal-stretch: 2;
+            VerticalLayout {
+                Fila { cabecera: true; h: { tarea: "Tarea", inicio: "Inicio", resultado: "Resultado", tamano: "Tamaño", duracion: "Duración" }; }
+                if App.historial.length == 0: Text { text: "Todavía no hay copias que mostrar."; font-size: 15px; color: C.gris; horizontal-alignment: center; vertical-alignment: center; vertical-stretch: 1; }
+                if App.historial.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for h[i] in App.historial: Fila { h: h; elegida: i == App.elegida; pulsada => { App.elegir(i); } }
+                }
+            }
+        }
+        if App.elegida >= 0: Tarjeta {
+            width: 330px;
+            ScrollView {
+                mouse-drag-pan-enabled: false;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    alignment: start;
+                    VerticalLayout {
+                        Text { text: App.h-titulo; font-size: 18px; font-weight: 700; color: C.texto; wrap: word-wrap; }
+                        Text { text: App.h-fecha; font-size: 15px; color: C.gris; wrap: word-wrap; }
+                    }
+                    Text { text: App.h-resumen; font-size: 15px; color: C.texto; wrap: word-wrap; }
+                    for p in App.h-pasos: HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            Text { text: p.nombre; font-size: 15px; font-weight: 600; color: p.bien ? C.texto : C.estado(2); wrap: word-wrap; }
+                            Text { text: p.detalle; font-size: 13px; color: p.bien ? C.gris : C.estado(2); wrap: word-wrap; }
+                        }
+                        Text { text: p.tiempo; font-size: 15px; color: C.texto; }
+                    }
+                    if App.h-avisos.length > 0: VerticalLayout {
+                        spacing: 6px;
+                        Fuerte { text: "Avisos"; color: C.estado(1); }
+                        for a in App.h-avisos: Text { text: a; font-size: 13px; color: C.texto; wrap: word-wrap; }
+                    }
+                    if App.h-lugar: Boton { texto: "Abrir la carpeta de la copia"; pulsado => { App.abrir-lugar(); } }
+                }
+            }
+        }
+    }
+}

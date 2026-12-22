@@ -1,0 +1,233 @@
+// Colores y piezas que se repiten en toda la ventana.
+import { LineEdit, CheckBox, ComboBox } from "std-widgets.slint";
+import "../letra/HankenGrotesk-Regular.ttf";
+import "../letra/HankenGrotesk-SemiBold.ttf";
+import "../letra/HankenGrotesk-Bold.ttf";
+
+export global C {
+    out property <color> laguna: #0B1430;
+    out property <color> laguna-activa: #1B2A5A;
+    out property <color> laguna-suave: #B4C0DC;
+    out property <color> fondo: #F1F4F9;
+    out property <color> blanco: #FFFFFF;
+    out property <color> texto: #0F172A;
+    out property <color> gris: #55637D;
+    out property <color> linea: #E3E8F1;
+    out property <color> borde: #B9C4D8;
+    out property <color> azul: #1D5FD8;
+    out property <color> azul-suave: #EEF4FF;
+    out property <color> oro: #F5B233;
+    out property <string> letra: "Hanken Grotesk";
+    // 0 bien, 1 espera, 2 error, 3 en curso, 4 neutro
+    public pure function estado(n: int) -> color {
+        n == 0 ? #17663B : n == 1 ? #8A4B00 : n == 2 ? #B42318 : n == 3 ? #1D5FD8 : #55637D
+    }
+}
+
+export component Titulo inherits Text {
+    font-size: 28px;
+    font-weight: 700;
+    color: C.texto;
+}
+
+export component Ayuda inherits Text {
+    font-size: 13px;
+    color: C.gris;
+    wrap: word-wrap;
+}
+
+export component Fuerte inherits Text {
+    font-size: 15px;
+    font-weight: 600;
+    color: C.texto;
+}
+
+export component Boton inherits Rectangle {
+    in property <string> texto;
+    in property <bool> principal;
+    in property <bool> oscuro;
+    in property <bool> activo: true;
+    callback pulsado();
+    forward-focus: foco;
+    min-height: 40px;
+    max-height: 40px;
+    min-width: t.preferred-width + 32px;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    border-width: foco.has-focus ? 2px : principal ? 0px : 1px;
+    border-color: foco.has-focus ? (principal || oscuro ? C.oro : C.azul) : oscuro ? #5A6A97 : C.borde;
+    background: principal ? (toque.has-hover ? #174FB5 : C.azul) : oscuro ? (toque.has-hover ? #1B2A5A : transparent) : toque.has-hover ? #F1F4F9 : C.blanco;
+    opacity: activo ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.texto;
+    accessible-enabled: root.activo;
+    accessible-action-default => { root.pulsado(); }
+    t := Text {
+        text: root.texto;
+        font-size: 15px;
+        font-weight: 600;
+        color: principal || oscuro ? C.blanco : C.texto;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    foco := FocusScope {
+        enabled: root.activo;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.pulsado(); return accept; }
+            reject
+        }
+    }
+    toque := TouchArea {
+        enabled: root.activo;
+        mouse-cursor: pointer;
+        clicked => { root.pulsado(); }
+    }
+}
+
+export component Campo inherits LineEdit {
+    height: 40px;
+    font-size: 15px;
+    horizontal-stretch: 1;
+    min-width: 60px;
+}
+
+// Tarjeta que se elige (una de varias, o marcar y desmarcar).
+export component Opcion inherits Rectangle {
+    in property <string> titulo;
+    in property <string> detalle;
+    in property <bool> elegida;
+    in property <bool> casilla;
+    callback pulsada();
+    border-radius: 8px;
+    border-width: foco.has-focus ? 2px : 1px;
+    border-color: elegida || foco.has-focus ? C.azul : #C9D2E2;
+    background: elegida ? C.azul-suave : C.blanco;
+    accessible-role: casilla ? checkbox : radio-button;
+    accessible-label: root.titulo;
+    accessible-checkable: true;
+    accessible-checked: root.elegida;
+    accessible-action-default => { root.pulsada(); }
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: casilla ? 4px : 9px;
+                border-width: 2px;
+                border-color: elegida ? C.azul : #6B7893;
+                background: casilla && elegida ? C.azul : C.blanco;
+                if casilla && elegida: Text { text: "✓"; color: white; font-size: 13px; font-weight: 700; font-family: "Segoe UI Symbol"; }
+                if !casilla && elegida: Rectangle { width: 8px; height: 8px; border-radius: 4px; background: C.azul; }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            Fuerte { text: root.titulo; wrap: word-wrap; }
+            if detalle != "": Ayuda { text: root.detalle; }
+        }
+    }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.pulsada(); return accept; }
+            reject
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.pulsada(); } }
+}
+
+export component Marca inherits Rectangle {
+    in property <string> texto;
+    in-out property <bool> puesta;
+    callback cambio();
+    min-height: 32px;
+    horizontal-stretch: 0;
+    CheckBox {
+        x: 0;
+        text: root.texto;
+        checked <=> root.puesta;
+        toggled => { root.cambio(); }
+    }
+    min-width: t.preferred-width + 40px;
+    t := Text { visible: false; text: root.texto; font-size: 15px; }
+}
+
+export component Tarjeta inherits Rectangle {
+    background: C.blanco;
+    border-radius: 12px;
+}
+
+export component Separador inherits Rectangle {
+    height: 1px;
+    background: C.linea;
+}
+
+export struct Explicada { termino: string, texto: string }
+
+// Un paso de la tarea: título con ⓘ a la izquierda y el contenido a la derecha.
+export component Paso inherits VerticalLayout {
+    in property <string> titulo;
+    in property <[Explicada]> explicacion;
+    in property <bool> ultimo;
+    property <bool> abierta;
+    HorizontalLayout {
+        padding: 24px;
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 24px;
+        VerticalLayout {
+            width: 230px;
+            alignment: start;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 4px;
+                Text { text: root.titulo; font-size: 18px; font-weight: 700; color: C.texto; vertical-alignment: center; }
+                if explicacion.length > 0: Rectangle {
+                    width: 34px;
+                    height: 30px;
+                    border-radius: 8px;
+                    border-width: fi.has-focus ? 2px : 0px;
+                    border-color: C.azul;
+                    background: abierta || ti.has-hover ? #E4EDFF : transparent;
+                    accessible-role: button;
+                    accessible-label: "Información sobre " + root.titulo;
+                    accessible-action-default => { abierta = !abierta; }
+                    Image { source: @image-url("../iconos/info.svg"); colorize: C.azul; width: 22px; height: 22px; }
+                    fi := FocusScope {
+                        focus-on-click: false;
+                        key-pressed(e) => {
+                            if (e.text == " " || e.text == Key.Return) { abierta = !abierta; return accept; }
+                            reject
+                        }
+                    }
+                    ti := TouchArea { mouse-cursor: pointer; clicked => { abierta = !abierta; } }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 12px;
+            if abierta: Rectangle {
+                background: C.azul-suave;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    for x in explicacion: VerticalLayout {
+                        Text { text: x.termino; font-weight: 600; font-size: 14px; color: C.texto; }
+                        Text { text: x.texto; font-size: 14px; color: C.texto; wrap: word-wrap; }
+                    }
+                }
+            }
+            @children
+        }
+    }
+    if !ultimo: Separador { }
+}

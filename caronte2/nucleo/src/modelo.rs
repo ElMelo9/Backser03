@@ -302,12 +302,27 @@ impl Tarea {
             }
             _ => {}
         }
+        if self.clave != SIN_CAMBIOS {
+            clave_valida(self.formato, &self.clave)?;
+        }
         let g = &self.guardar;
         if !g.todas && g.diarias + g.semanales + g.mensuales == 0 {
             return Err("Indique cuántas copias guardar, o elija guardarlas todas.".into());
         }
         Ok(())
     }
+}
+
+/// 7-Zip y WinRAR interpretan los acentos de una clave de ZIP o RAR según el idioma de Windows:
+/// podrían no abrir la copia aunque la clave esté bien escrita. En 7z no hay ese problema.
+pub fn clave_valida(formato: Formato, clave: &str) -> Result<(), String> {
+    if formato != Formato::SieteZ && !clave.is_ascii() {
+        return Err(format!("Para {}, use una clave sin acentos ni ñ: otros programas podrían no abrir la copia.", formato.nombre()));
+    }
+    if clave.chars().count() > 99 {
+        return Err("La clave puede tener hasta 99 caracteres.".into());
+    }
+    Ok(())
 }
 
 fn misma_ruta(a: &str, b: &str) -> bool {
