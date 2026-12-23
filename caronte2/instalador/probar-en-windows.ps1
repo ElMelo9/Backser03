@@ -82,10 +82,16 @@ else {
     Stop-Process $v
 }
 
-# 8. Desinstalar
+# 8. Desinstalar. Se comparan las copias de justo antes: la limpieza pudo borrar las anteriores.
+$copias = (Get-ChildItem C:\Destino -Filter *.zip).Name -join ', '
 Start-Process 'C:\Program Files\CaronteSync\desinstalar.exe' -ArgumentList '/S' -Wait
 Start-Sleep 6
-Anotar 'desinstala' ((Vivo) -eq 'no existe' -and -not (Test-Path $exe) -and (Test-Path "$datos\config.json") -and (Test-Path $zip)) "servicio $(Vivo)"
+Anotar 'desinstala: quita el servicio' ((Vivo) -eq 'no existe') "servicio $(Vivo)"
+$quedan = (Get-ChildItem 'C:\Program Files\CaronteSync' -Recurse -ErrorAction SilentlyContinue).FullName -join ', '
+Anotar 'desinstala: quita el programa' (-not (Test-Path $exe)) "quedan: $quedan"
+Anotar 'desinstala: conserva la configuración' (Test-Path "$datos\config.json") ((Get-ChildItem $datos -ErrorAction SilentlyContinue).Name -join ', ')
+$despues = (Get-ChildItem C:\Destino -Filter *.zip).Name -join ', '
+Anotar 'desinstala: no toca las copias' ($copias -and $despues -eq $copias) "antes: $copias. después: $despues"
 $c = Instalar
 Anotar 'se puede volver a instalar enseguida' ($c -eq 0 -and (Vivo) -eq 'Running') "código $c, $(Vivo)"
 exit $fallos
