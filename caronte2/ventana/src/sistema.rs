@@ -51,8 +51,10 @@ pub fn abrir(que: &str) -> Result<(), String> {
 #[cfg(windows)]
 fn ejecutar(que: &str, argumentos: &str, verbo: &str) -> Result<(), String> {
     use windows::core::{HSTRING, PCWSTR};
-    use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-    let r = unsafe { ShellExecuteW(None, &HSTRING::from(verbo), &HSTRING::from(que), &HSTRING::from(argumentos), PCWSTR::null(), SW_SHOWNORMAL) };
+    use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL}};
+    // Con «runas» se ejecuta el servicio, que es de consola: sin ventana negra.
+    let ver = if verbo == "runas" { SW_HIDE } else { SW_SHOWNORMAL };
+    let r = unsafe { ShellExecuteW(None, &HSTRING::from(verbo), &HSTRING::from(que), &HSTRING::from(argumentos), PCWSTR::null(), ver) };
     if r.0 as usize > 32 { Ok(()) } else { Err("Windows no lo permitió.".into()) }
 }
 
@@ -60,7 +62,7 @@ fn ejecutar(que: &str, argumentos: &str, verbo: &str) -> Result<(), String> {
 #[cfg(windows)]
 pub fn iniciar_servicio() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("caronte-servicio.exe");
-    ejecutar(&exe.to_string_lossy(), "instalar", "runas")
+    ejecutar(&exe.to_string_lossy(), "instalar --avisar", "runas")
 }
 
 #[cfg(not(windows))]

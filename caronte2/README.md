@@ -9,7 +9,7 @@ Google Drive. Cada tarea tiene su propia carpeta, sus destinos y su horario.
 
 ## Instalar
 
-1. Ejecute `CaronteSync-2.0.2-instalador.exe` como administrador. Windows puede avisar que el
+1. Ejecute `CaronteSync-2.0.3-instalador.exe` como administrador. Windows puede avisar que el
    editor es desconocido, porque el instalador no está firmado: *Más información → Ejecutar de
    todas formas*.
 2. Al terminar se abre la ventana. Pulse **Nueva tarea**.
@@ -93,7 +93,8 @@ Cada copia ocupa su tamaño completo y a la nube se sube entera, aunque haya cam
 
 - **Telegram** (*Ajustes*): errores, tareas atrasadas, discos sin conectar, un resumen diario a las
   8:00 y, si quiere, cada copia correcta. Si un día no llega el resumen, revise el servidor.
-- **Icono junto al reloj:** un clic muestra el resumen; doble clic abre la ventana. Windows lo esconde
+- **Icono junto al reloj:** un clic muestra el resumen; doble clic abre la ventana. Con el botón derecho
+  se puede salir: se cierran la ventana y el icono, pero el servicio sigue copiando. Windows lo esconde
   detrás de la flecha **^**: arrástrelo a la barra para verlo siempre.
 
 ## Dónde guarda las cosas

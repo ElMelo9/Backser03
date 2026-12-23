@@ -1,8 +1,9 @@
 //! Alta, baja y vida del servicio en Windows.
 
-use nucleo::error::{Contexto, Fallo, R};
+use nucleo::error::{error, Contexto, Fallo, R};
 use nucleo::plataforma;
 use std::ffi::OsString;
+use std::path::Path;
 use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -62,14 +63,79 @@ fn principal(_: Vec<OsString>) {
     }
 }
 
-pub fn instalar() -> R<()> {
-    let datos = plataforma::carpeta_datos();
-    std::fs::create_dir_all(&datos).con(|| format!("No se puede crear {}", datos.display()))?;
-    // Aquí están las claves y lo que el servicio va a leer y escribir: solo el sistema y los administradores.
-    let r = Command::new("icacls").arg(&datos).args(["/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/T", "/C", "/Q"]).output();
-    if !r.is_ok_and(|s| s.status.success()) {
+/// Solo el sistema y los administradores: aquí están las claves y lo que el servicio va a leer y escribir.
+fn proteger_carpeta(datos: &Path) -> R<()> {
+    std::fs::create_dir_all(datos).con(|| format!("No se puede crear {}", datos.display()))?;
+    let icacls = |ruta: &Path, args: &[&str]| Command::new("icacls").arg(ruta).args(args).output().is_ok_and(|s| s.status.success());
+    // Los permisos con (OI)(CI) van solo en la carpeta. Aplicados también a los archivos, que era lo
+    // que hacía la 2.0.2, Windows los deja sin permisos y ni el servicio puede leerlos.
+    if !icacls(datos, &["/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/C", "/Q"]) {
         eprintln!("Aviso: no se pudieron limitar los permisos de {}", datos.display());
     }
+    // Lo de adentro los hereda de la carpeta. Esto además repara lo que dejó bloqueado la 2.0.2.
+    if std::fs::read_dir(datos).is_ok_and(|mut d| d.next().is_some()) {
+        icacls(&datos.join("*"), &["/reset", "/T", "/C", "/Q"]);
+    }
+    for n in ["config.json", "estado.json", "registro.log"] {
+        if let Err(e) = std::fs::OpenOptions::new().read(true).write(true).open(datos.join(n)) {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                return error(format!("Windows no deja abrir {}: {e}", datos.join(n).display()));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn instalar_avisando() -> R<()> {
+    let r = instalar();
+    if let Err(e) = &r {
+        avisar(&format!("No se pudo iniciar el servicio de CaronteSync.\n\n{e}"));
+    }
+    r
+}
+
+fn avisar(texto: &str) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(h: isize, texto: *const u16, titulo: *const u16, tipo: u32) -> i32;
+    }
+    let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    // 0x10010 = icono de error, delante de las demás ventanas
+    unsafe { MessageBoxW(0, w(texto).as_ptr(), w("CaronteSync").as_ptr(), 0x10010) };
+}
+
+/// Lo último que el servicio dejó escrito como error, para explicar por qué no arrancó.
+fn ultimo_error(datos: &Path) -> String {
+    let t = std::fs::read(datos.join("registro.log")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    t.lines().rev().take(20).find_map(|l| l.split_once(" ERROR ").map(|x| x.1.trim().to_string()))
+        .unwrap_or_else(|| format!("El servicio se cerró sin dejar explicación. Registro: {}", datos.join("registro.log").display()))
+}
+
+/// Detiene el servicio y espera a que termine de verdad.
+fn parar(s: &Service) -> R<()> {
+    for i in 0..80 {
+        if s.query_status().map_err(de)?.current_state == ServiceState::Stopped {
+            return Ok(());
+        }
+        if i % 10 == 0 {
+            let _ = s.stop();
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    error("El servicio no se detuvo")
+}
+
+pub fn detener() -> R<()> {
+    let m = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT).map_err(de)?;
+    match m.open_service(NOMBRE, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP) {
+        Ok(s) => parar(&s),
+        Err(_) => Ok(()),
+    }
+}
+
+pub fn instalar() -> R<()> {
+    let datos = plataforma::carpeta_datos();
+    proteger_carpeta(&datos)?;
     let m = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)
         .map_err(de).con(|| "Hace falta ser administrador".into())?;
     let info = ServiceInfo {
@@ -90,7 +156,7 @@ pub fn instalar() -> R<()> {
             s.change_config(&info).map_err(de)?;
             s
         }
-        Err(_) => m.create_service(&info, acceso).map_err(de).con(|| "No se pudo crear el servicio".into())?,
+        Err(_) => crear(&m, &info, acceso)?,
     };
     let _ = s.set_description("Hace las copias de seguridad programadas en CaronteSync.");
     let _ = s.update_failure_actions(ServiceFailureActions {
@@ -100,23 +166,48 @@ pub fn instalar() -> R<()> {
         actions: Some([10, 60, 300].map(|n| ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(n) }).to_vec()),
     });
     let _ = s.set_failure_actions_on_non_crash_failures(true);
-    if s.query_status().map_err(de)?.current_state == ServiceState::Stopped {
-        s.start::<&str>(&[]).map_err(de).con(|| "No se pudo arrancar el servicio".into())?;
+    // Se arranca de nuevo aunque esté en marcha: puede ser el ejecutable anterior.
+    parar(&s)?;
+    s.start::<&str>(&[]).map_err(de).con(|| "No se pudo arrancar el servicio".into())?;
+    // No basta con que Windows acepte la orden: hay que ver que siga en pie.
+    let mut seguidas = 0;
+    for _ in 0..80 {
+        std::thread::sleep(Duration::from_millis(500));
+        match s.query_status().map_err(de)?.current_state {
+            ServiceState::Running => seguidas += 1,
+            ServiceState::Stopped => return error(ultimo_error(&datos)),
+            _ => seguidas = 0,
+        }
+        if seguidas >= 4 {
+            println!("Servicio instalado y en marcha.");
+            return Ok(());
+        }
     }
-    println!("Servicio instalado y en marcha.");
-    Ok(())
+    error("El servicio no terminó de arrancar")
+}
+
+/// Tras desinstalar, Windows puede tardar en soltar el servicio anterior (error 1072), sobre todo si
+/// está abierta la ventana Servicios o el Administrador de tareas.
+fn crear(m: &ServiceManager, info: &ServiceInfo, acceso: ServiceAccess) -> R<Service> {
+    for i in 0.. {
+        match m.create_service(info, acceso) {
+            Ok(s) => return Ok(s),
+            Err(windows_service::Error::Winapi(e)) if e.raw_os_error() == Some(1072) => {
+                if i == 40 {
+                    return error("Windows todavía no soltó el servicio anterior. Cierre las ventanas Servicios y Administrador de tareas y vuelva a intentarlo; si sigue igual, reinicie el equipo.");
+                }
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            Err(e) => return Err(de(e)).con(|| "No se pudo crear el servicio".into()),
+        }
+    }
+    unreachable!()
 }
 
 pub fn desinstalar() -> R<()> {
     let m = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT).map_err(de)?;
     let Ok(s) = m.open_service(NOMBRE, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE) else { return Ok(()) };
-    let _ = s.stop();
-    for _ in 0..60 {
-        if s.query_status().is_ok_and(|x| x.current_state == ServiceState::Stopped) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    }
+    let _ = parar(&s);
     s.delete().map_err(de).con(|| "No se pudo quitar el servicio".into())?;
     println!("Servicio quitado.");
     Ok(())

@@ -45,6 +45,10 @@ impl Bandeja {
             // Se atiende después, no dentro del aviso de Windows.
             let _ = slint::invoke_from_event_loop(move || match e {
                 Evento::Clic(px, py) => alternar(&x, px, py),
+                // Cierra la ventana y el icono. El servicio sigue haciendo las copias.
+                Evento::Salir => {
+                    let _ = slint::quit_event_loop();
+                }
                 Evento::Doble => {
                     if let (Some(v), Some(p)) = (x.v.upgrade(), x.p.upgrade()) {
                         let _ = p.hide();

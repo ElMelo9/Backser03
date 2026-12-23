@@ -16,6 +16,8 @@ pub enum Evento {
     /// Clic, con la posición del ratón.
     Clic(i32, i32),
     Doble,
+    /// Elegido en el menú del botón derecho.
+    Salir,
 }
 
 type Atender = Box<dyn Fn(Evento) + Send + Sync>;
@@ -117,10 +119,35 @@ pub fn quitar() {
     unsafe { let _ = Shell_NotifyIconW(NIM_DELETE, &datos()); }
 }
 
+/// Menú del botón derecho. Se muestra aquí y no desde la ventana: mientras está abierto, Windows
+/// atiende los mensajes por su cuenta.
+fn menu(h: HWND) -> Option<Evento> {
+    unsafe {
+        let m = CreatePopupMenu().ok()?;
+        let _ = AppendMenuW(m, MF_STRING, 1, w!("Abrir CaronteSync"));
+        let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+        let _ = AppendMenuW(m, MF_STRING, 2, w!("Salir (las copias programadas siguen)"));
+        let _ = SetMenuDefaultItem(m, 1, 0);
+        let mut p = POINT::default();
+        let _ = GetCursorPos(&mut p);
+        // Sin esto, el menú no se cierra al pulsar fuera.
+        let _ = SetForegroundWindow(h);
+        let r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, p.x, p.y, None, h, None);
+        let _ = PostMessageW(Some(h), WM_NULL, WPARAM(0), LPARAM(0));
+        let _ = DestroyMenu(m);
+        match r.0 {
+            1 => Some(Evento::Doble),
+            2 => Some(Evento::Salir),
+            _ => None,
+        }
+    }
+}
+
 extern "system" fn procedimiento(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if m == MENSAJE {
         let e = match l.0 as u32 {
-            WM_LBUTTONUP | WM_RBUTTONUP => {
+            WM_RBUTTONUP => menu(h),
+            WM_LBUTTONUP => {
                 let mut p = POINT::default();
                 let _ = unsafe { GetCursorPos(&mut p) };
                 Some(Evento::Clic(p.x, p.y))

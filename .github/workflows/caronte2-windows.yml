@@ -6,20 +6,52 @@ on:
     paths: ['caronte2/**', '.github/workflows/caronte2-windows.yml']
 permissions:
   contents: read
+concurrency:
+  group: caronte2
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: pwsh
 jobs:
-  permisos:
+  pruebas:
     runs-on: windows-2022
+    timeout-minutes: 40
     steps:
-      - shell: pwsh
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            caronte2/target
+          key: caronte2-${{ hashFiles('caronte2/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: caronte2-
+      - name: Herramientas
         run: |
-          $d = 'C:\ProgramData\PruebaPermisos'; mkdir $d | Out-Null; 'hola' | Out-File $d\config.json
-          icacls $d /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /C /Q | Out-Null
-          $antes = (icacls $d\config.json | Out-String).Trim() -replace '\s+', ' '
-          $r = try { Get-Content $d\config.json -ErrorAction Stop } catch { $_.Exception.Message }
-          Write-Output "::notice title=orden actual::$antes // lectura: $r"
-          icacls $d /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /C /Q | Out-Null
-          icacls "$d\*" /reset /T /C /Q | Out-Null
-          $luego = (icacls $d\config.json | Out-String).Trim() -replace '\s+', ' '
-          $r = try { Get-Content $d\config.json -ErrorAction Stop } catch { $_.Exception.Message }
-          Write-Output "::notice title=orden corregida::$luego // lectura: $r"
-          exit 0
+          mkdir -Force caronte2/instalador/descargas, caronte2/instalador/salida | Out-Null
+          cd caronte2/instalador/descargas
+          curl.exe -fsSLo 7z.7z https://www.7-zip.org/a/7z2603-extra.7z
+          7z e -y 7z.7z x64/7za.exe License.txt | Out-Null
+          Move-Item -Force License.txt 7-Zip-licencia.txt
+          if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis -y --no-progress | Out-Null }
+      - name: Pruebas del motor
+        working-directory: caronte2
+        run: |
+          mkdir -Force target/debug/deps | Out-Null
+          Copy-Item instalador/descargas/7za.exe target/debug/deps/
+          cargo test -p nucleo 2>&1 | Tee-Object pruebas.txt | Select-Object -Last 60
+          $codigo = $LASTEXITCODE
+          $r = (Select-String -Path pruebas.txt -Pattern 'test result: ', 'FAILED', 'panicked' | ForEach-Object { $_.Line.Trim() }) -join ' | '
+          "::notice title=pruebas del motor::$r"
+          exit $codigo
+      - name: Instalador
+        working-directory: caronte2
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit 1 }
+          cd instalador
+          & 'C:\Program Files (x86)\NSIS\makensis.exe' -V2 -DVERSION=9.9.9 caronte.nsi
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Instalar, romper, reinstalar, copiar y desinstalar
+        run: ./caronte2/instalador/probar-en-windows.ps1 -Instalador caronte2/instalador/salida/CaronteSync-9.9.9-instalador.exe

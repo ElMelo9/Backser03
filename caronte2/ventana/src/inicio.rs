@@ -35,8 +35,11 @@ pub fn conectar(c: &Ctx, v: &Principal, p: &Panel) {
     });
     let w = c.v.clone();
     a.on_arreglar_servicio(move || {
-        if let (Err(e), Some(v)) = (sistema::iniciar_servicio(), w.upgrade()) {
-            avisar(&v, &e, true);
+        if let Some(v) = w.upgrade() {
+            match sistema::iniciar_servicio() {
+                Ok(()) => avisar(&v, "Iniciando el servicio... puede tardar unos segundos.", false),
+                Err(e) => avisar(&v, &e, true),
+            }
         }
     });
 }

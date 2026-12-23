@@ -2,6 +2,7 @@
 ; Lo compila construir.sh con: makensis -DVERSION=2.0.0 caronte.nsi
 Unicode true
 SetCompressor /SOLID lzma
+SetCompressorDictSize 32
 !include MUI2.nsh
 !include x64.nsh
 !include WinVer.nsh
@@ -54,20 +55,25 @@ Function Abrir
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\CaronteSync.exe"'
 FunctionEnd
 
-!macro CerrarTodo
+; Con el servicio nuevo, no con el instalado: las versiones anteriores a la 2.0.3 no saben detenerse
+; sin borrar el servicio, y Windows tarda en soltar un servicio borrado.
+!macro CerrarTodo PROGRAMA ORDEN
   DetailPrint "Cerrando CaronteSync..."
   nsExec::Exec 'taskkill /F /IM CaronteSync.exe'
   Pop $0
-  ${If} ${FileExists} "$INSTDIR\caronte-servicio.exe"
-    nsExec::ExecToLog '"$INSTDIR\caronte-servicio.exe" desinstalar'
-    Pop $0
-  ${EndIf}
+  nsExec::ExecToLog '"${PROGRAMA}" ${ORDEN}'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM caronte-servicio.exe'
+  Pop $0
+  Sleep 500
 !macroend
 
 Section "CaronteSync" Principal
   SectionIn RO
   SetRegView 64
-  !insertmacro CerrarTodo
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\caronte-preparar.exe" "${EXE}\caronte-servicio.exe"
+  !insertmacro CerrarTodo "$PLUGINSDIR\caronte-preparar.exe" detener
   SetOutPath "$INSTDIR"
   File "${EXE}\CaronteSync.exe"
   File "${EXE}\caronte-servicio.exe"
@@ -84,10 +90,13 @@ Section "CaronteSync" Principal
   nsExec::ExecToLog '"$INSTDIR\caronte-servicio.exe" permitir "$1\$2"'
   Pop $0
   DetailPrint "Instalando el servicio..."
-  nsExec::ExecToLog '"$INSTDIR\caronte-servicio.exe" instalar'
+  nsExec::ExecToStack '"$INSTDIR\caronte-servicio.exe" instalar'
   Pop $0
+  Pop $1
+  DetailPrint "$1"
   ${If} $0 != 0
-    MessageBox MB_ICONEXCLAMATION "No se pudo arrancar el servicio de CaronteSync. Abra CaronteSync y pulse «Iniciar el servicio»." /SD IDOK
+    SetErrorLevel 3
+    MessageBox MB_ICONEXCLAMATION "No se pudo arrancar el servicio de CaronteSync.$\r$\n$\r$\n$1" /SD IDOK
   ${EndIf}
 
   SetShellVarContext all
@@ -126,7 +135,9 @@ SectionEnd
 Section "Uninstall"
   SetRegView 64
   SetShellVarContext all
-  !insertmacro CerrarTodo
+  InitPluginsDir
+  CopyFiles /SILENT "$INSTDIR\caronte-servicio.exe" "$PLUGINSDIR\caronte-preparar.exe"
+  !insertmacro CerrarTodo "$PLUGINSDIR\caronte-preparar.exe" desinstalar
   Delete "$SMPROGRAMS\CaronteSync.lnk"
   Delete "$DESKTOP\CaronteSync.lnk"
   Delete "$INSTDIR\CaronteSync.exe"
