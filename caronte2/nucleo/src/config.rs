@@ -29,6 +29,8 @@ pub struct EstadoTarea {
     pub faltan: Vec<String>,
     pub reintento: Option<Reintento>,
     pub atraso_avisado: bool,
+    /// Veces seguidas que la copia empezó y no llegó a terminar porque se apagó el equipo.
+    pub cortadas: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

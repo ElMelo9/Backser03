@@ -48,7 +48,8 @@ copia anterior y la copia queda *Con avisos*. Para bases de SQL Server, copie lo
 `.mdf`.
 
 **Si algo falla**, reintenta solo los destinos que fallaron a los 15, 30 y 45 minutos. Si el equipo
-estaba apagado a la hora de la copia, la hace al encenderse, una sola vez.
+estaba apagado a la hora de la copia, la hace al encenderse, una sola vez. Si se apaga a mitad de una
+copia, la repite al volver.
 
 ## Recuperar archivos
 

@@ -19,6 +19,8 @@ use std::sync::{Arc, Condvar, Mutex};
 
 const REINTENTOS: u32 = 3;
 const MINUTOS_REINTENTO: i64 = 15;
+/// Si una copia se corta más veces seguidas, espera al turno normal: quizá es ella la que tumba el equipo.
+const CORTES: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Pedido {
@@ -60,7 +62,14 @@ impl Central {
     pub fn abrir(carpeta: &Path) -> R<Arc<Self>> {
         std::fs::create_dir_all(carpeta.join("manifiestos")).con(|| format!("No se puede usar {}", carpeta.display()))?;
         let config = config::leer_config(&carpeta.join("config.json"))?;
-        let estado = config::leer_estado(&carpeta.join("estado.json"));
+        let mut estado = config::leer_estado(&carpeta.join("estado.json"));
+        // Copias que un apagado o un corte de luz dejó a medias: se repiten al volver.
+        for t in config.tareas.iter() {
+            if let Some(e) = estado.tareas.get_mut(&t.id).filter(|e| (1..=CORTES).contains(&e.cortadas) && e.reintento.is_none()) {
+                log::info!("{}: la última copia quedó a medias; se repite.", t.nombre);
+                e.reintento = Some(Reintento { cuando: ahora(), numero: 0, destinos: t.destinos.iter().map(|d| d.id().to_string()).collect() });
+            }
+        }
         let c = Central {
             carpeta: carpeta.into(),
             datos: Mutex::new(Datos { config, estado }),
@@ -261,8 +270,15 @@ impl Central {
     fn hacer(&self, pedido: Pedido) {
         let ahora = ahora();
         let (config, mut estado) = {
-            let d = self.datos.lock().unwrap();
-            (d.config.clone(), d.estado.tareas.get(&pedido.tarea).cloned().unwrap_or_default())
+            let mut d = self.datos.lock().unwrap();
+            if d.config.tarea(&pedido.tarea).is_none() {
+                return;
+            }
+            let e = d.estado.tareas.entry(pedido.tarea.clone()).or_default();
+            e.cortadas += 1;
+            let e = e.clone();
+            self.guardar_estado(&d);
+            (d.config.clone(), e)
         };
         let Some(tarea) = config.tarea(&pedido.tarea) else { return };
         self.detener.store(self.apagando.load(Ordering::Relaxed), Ordering::Relaxed);
@@ -287,7 +303,13 @@ impl Central {
                 },
                 faltan: vec![], fallaron: vec![],
             });
-        let e = salida.ejecucion;
+        let mut e = salida.ejecucion;
+        let apagado = e.resultado == Resultado::Detenida && self.apagando.load(Ordering::Relaxed);
+        if apagado {
+            e.mensaje = "Se cortó porque se apagó el equipo o el servicio; se repite al volver".into();
+        } else {
+            estado.cortadas = 0;
+        }
         log::info!("{}: {:?} en {}. {}", e.nombre, e.resultado, texto::duracion(e.segundos), e.mensaje);
         e.avisos.iter().for_each(|a| log::warn!("{}: {a}", e.nombre));
 

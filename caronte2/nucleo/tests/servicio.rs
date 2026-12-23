@@ -198,6 +198,51 @@ fn reintenta_solo_lo_que_fallo() {
 }
 
 #[test]
+fn repite_la_copia_que_corto_un_apagado() {
+    let b = Banco::nuevo();
+    b.t.escribir("origen/grande.bin", azar(120_000_000));
+    b.bien(Peticion::GuardarTarea(b.tarea()));
+    let id = b.config().tareas[0].id.clone();
+    b.c.arrancar();
+    b.bien(Peticion::Ejecutar(id));
+    while b.estado().en_curso.is_none_or(|e| e.hecho == 0) {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    b.c.apagar();
+    assert_eq!(b.historial()[0].resultado, Resultado::Detenida);
+    assert!(listar(&b.t.0.join("disco")).is_empty());
+    // Vuelve el equipo: sin esperar al próximo turno.
+    let c = Central::abrir(&b.t.0.join("datos")).unwrap();
+    let b = Banco { t: Temporal(b.t.0.clone()), c };
+    b.c.arrancar();
+    b.esperar(1);
+    assert_eq!(b.historial()[0].resultado, Resultado::Correcta, "{:?}", b.historial()[0]);
+    // Y no la vuelve a repetir después.
+    let c = Central::abrir(&b.t.0.join("datos")).unwrap();
+    c.arrancar();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(b.historial().len(), 2);
+}
+
+#[test]
+fn detener_a_mano_no_la_repite() {
+    let b = Banco::nuevo();
+    b.t.escribir("origen/grande.bin", azar(120_000_000));
+    b.bien(Peticion::GuardarTarea(b.tarea()));
+    b.c.arrancar();
+    b.bien(Peticion::Ejecutar(b.config().tareas[0].id.clone()));
+    while b.estado().en_curso.is_none_or(|e| e.hecho == 0) {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    b.bien(Peticion::Detener);
+    b.esperar(1);
+    let c = Central::abrir(&b.t.0.join("datos")).unwrap();
+    c.arrancar();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(b.historial().len(), 1);
+}
+
+#[test]
 fn borrar_la_tarea_conserva_las_copias() {
     let b = Banco::nuevo();
     b.bien(Peticion::GuardarTarea(b.tarea()));
