@@ -64,24 +64,42 @@ fn reconoce_el_disco_y_su_espacio() {
     assert_eq!(plataforma::ruta_real(r"C:\Windows"), r"C:\Windows");
 }
 
+/// Con instantáneas (Windows real, como administrador) se copia la versión actual. Sin ellas
+/// (Wine), se conserva la de la copia anterior y se avisa.
 #[test]
-fn un_archivo_en_uso_conserva_la_version_anterior_y_avisa() {
+fn un_archivo_en_uso() {
     let t = Temporal::nueva();
     let uso = t.escribir("origen/libro.xlsx", "primera versión");
     t.escribir("origen/otro.txt", "x");
+    let hay_instantaneas = plataforma::instantanea(&t.0.join("origen")).is_ok();
+    println!("instantáneas: {hay_instantaneas}");
+    let guardado = |r: &nucleo::historial::Ejecucion| {
+        let f = std::fs::File::open(t.0.join("disco").join(&r.archivo)).unwrap();
+        let mut texto = String::new();
+        std::io::Read::read_to_string(&mut zip::ZipArchive::new(f).unwrap().by_name("libro.xlsx").unwrap(), &mut texto).unwrap();
+        texto
+    };
     let mut e = EstadoTarea::default();
     assert_eq!(copiar(&t, &mut e, Formato::Zip, "").resultado, Resultado::Correcta);
     std::fs::write(&uso, "segunda versión").unwrap();
     // Abierto sin compartir, como hace Excel o SQL Server.
     let tomado = std::fs::OpenOptions::new().read(true).write(true).share_mode(0).open(&uso).unwrap();
     let r = copiar(&t, &mut e, Formato::Zip, "");
-    assert_eq!(r.resultado, Resultado::ConAvisos, "{r:?}");
-    assert!(r.avisos[0].contains("se conservó la versión de la copia anterior"), "{:?}", r.avisos);
+    if hay_instantaneas {
+        assert_eq!((r.resultado, r.nuevos, r.avisos.len()), (Resultado::Correcta, 1, 0), "{r:?}");
+        assert_eq!(guardado(&r), "segunda versión");
+    } else {
+        assert_eq!(r.resultado, Resultado::ConAvisos, "{r:?}");
+        assert!(r.avisos[0].contains("se conservó la versión de la copia anterior"), "{:?}", r.avisos);
+        assert_eq!(guardado(&r), "primera versión");
+    }
     // Uno que se comparte para lectura se copia normalmente.
     drop(tomado);
+    std::fs::write(&uso, "tercera versión").unwrap();
     let _compartido = std::fs::OpenOptions::new().append(true).open(&uso).unwrap();
     let r = copiar(&t, &mut e, Formato::Zip, "");
     assert_eq!((r.resultado, r.nuevos), (Resultado::Correcta, 1), "{r:?}");
+    assert_eq!(guardado(&r), "tercera versión");
 }
 
 #[test]

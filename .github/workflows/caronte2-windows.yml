@@ -38,12 +38,13 @@ jobs:
         run: |
           mkdir -Force target/debug/deps | Out-Null
           Copy-Item instalador/descargas/7za.exe target/debug/deps/
-          cargo test -p nucleo 2>&1 | Tee-Object pruebas.txt | Select-Object -Last 60
+          cargo test -p nucleo --no-fail-fast 2>&1 | Tee-Object pruebas.txt | Select-Object -Last 60
           $codigo = $LASTEXITCODE
           $r = (Select-String -Path pruebas.txt -Pattern 'test result: ', 'FAILED', 'panicked' | ForEach-Object { $_.Line.Trim() }) -join ' | '
           "::notice title=pruebas del motor::$r"
           exit $codigo
       - name: Instalador
+        if: ${{ !cancelled() }}
         working-directory: caronte2
         env:
           RUSTFLAGS: -C target-feature=+crt-static
@@ -54,4 +55,5 @@ jobs:
           & 'C:\Program Files (x86)\NSIS\makensis.exe' -V2 -DVERSION=9.9.9 caronte.nsi
           if ($LASTEXITCODE) { exit 1 }
       - name: Instalar, romper, reinstalar, copiar y desinstalar
+        if: ${{ !cancelled() }}
         run: ./caronte2/instalador/probar-en-windows.ps1 -Instalador caronte2/instalador/salida/CaronteSync-9.9.9-instalador.exe
