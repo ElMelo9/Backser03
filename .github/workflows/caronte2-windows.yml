@@ -1,0 +1,25 @@
+# Prueba CaronteSync 2 en un Windows Server de verdad: Wine no imita permisos ni servicios del todo.
+name: CaronteSync 2 en Windows
+on:
+  push:
+    branches: [claude/subir-nube]
+    paths: ['caronte2/**', '.github/workflows/caronte2-windows.yml']
+permissions:
+  contents: read
+jobs:
+  permisos:
+    runs-on: windows-2022
+    steps:
+      - shell: pwsh
+        run: |
+          $d = 'C:\ProgramData\PruebaPermisos'; mkdir $d | Out-Null; 'hola' | Out-File $d\config.json
+          icacls $d /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /C /Q | Out-Null
+          $antes = (icacls $d\config.json | Out-String).Trim() -replace '\s+', ' '
+          $r = try { Get-Content $d\config.json -ErrorAction Stop } catch { $_.Exception.Message }
+          Write-Output "::notice title=orden actual::$antes // lectura: $r"
+          icacls $d /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /C /Q | Out-Null
+          icacls "$d\*" /reset /T /C /Q | Out-Null
+          $luego = (icacls $d\config.json | Out-String).Trim() -replace '\s+', ' '
+          $r = try { Get-Content $d\config.json -ErrorAction Stop } catch { $_.Exception.Message }
+          Write-Output "::notice title=orden corregida::$luego // lectura: $r"
+          exit 0
