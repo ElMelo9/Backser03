@@ -2,6 +2,7 @@
 # es para máquinas de prueba, no para un servidor en uso.
 param([Parameter(Mandatory)] [string] $Instalador)
 $ErrorActionPreference = 'Stop'
+$Instalador = (Resolve-Path $Instalador).Path
 $datos = 'C:\ProgramData\CaronteSync'
 $exe = 'C:\Program Files\CaronteSync\caronte-servicio.exe'
 $fallos = 0

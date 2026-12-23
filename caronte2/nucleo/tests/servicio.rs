@@ -72,7 +72,8 @@ impl Banco {
     }
 
     fn esperar(&self, copias: u64) {
-        for _ in 0..400 {
+        // Holgado: en un servidor lento, sin optimizar, cada copia grande tarda varios segundos.
+        for _ in 0..3600 {
             let e = self.estado();
             if e.terminadas >= copias && e.en_curso.is_none() {
                 return;
@@ -227,7 +228,7 @@ fn repite_la_copia_que_corto_un_apagado() {
 #[test]
 fn dos_tareas_a_la_vez_van_en_fila() {
     let b = Banco::nuevo();
-    b.t.escribir("origen/grande.bin", azar(80_000_000));
+    b.t.escribir("origen/grande.bin", azar(40_000_000));
     b.t.escribir("otra/x.txt", "x");
     let mut uno = b.tarea();
     uno.horario = Horario::Horas { cada: 1 };
@@ -246,12 +247,13 @@ fn dos_tareas_a_la_vez_van_en_fila() {
     let e = b.estado();
     assert_eq!(e.en_curso.unwrap().nombre, "Uno");
     assert!(!e.en_cola.is_empty());
-    b.esperar(2);
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    b.esperar(2);
+    // A «Uno» le llegó otra vez su turno mientras se copiaba: son tres copias en total.
+    b.esperar(3);
+    assert!(b.estado().en_cola.is_empty());
     let h = b.historial();
     assert!(h.iter().all(|x| x.resultado == Resultado::Correcta), "{h:?}");
-    assert!(h.iter().any(|x| x.nombre == "Dos"));
+    let cuantas = |n: &str| h.iter().filter(|x| x.nombre == n).count();
+    assert_eq!((h.len(), cuantas("Uno"), cuantas("Dos")), (3, 2, 1), "{h:?}");
 }
 
 #[test]

@@ -12,48 +12,69 @@ concurrency:
 defaults:
   run:
     shell: pwsh
+    working-directory: caronte2
 jobs:
-  pruebas:
+  motor:
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
             caronte2/target
-          key: caronte2-${{ hashFiles('caronte2/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: caronte2-
-      - name: Herramientas
-        run: |
-          mkdir -Force caronte2/instalador/descargas, caronte2/instalador/salida | Out-Null
-          cd caronte2/instalador/descargas
-          curl.exe -fsSLo 7z.7z https://www.7-zip.org/a/7z2603-extra.7z
-          7z e -y 7z.7z x64/7za.exe License.txt | Out-Null
-          Move-Item -Force License.txt 7-Zip-licencia.txt
-          if (-not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) { choco install nsis -y --no-progress | Out-Null }
+          key: motor-${{ hashFiles('caronte2/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: motor-
       - name: Pruebas del motor
-        working-directory: caronte2
         run: |
-          mkdir -Force target/debug/deps | Out-Null
-          Copy-Item instalador/descargas/7za.exe target/debug/deps/
+          mkdir -Force target/debug/deps, descargas | Out-Null
+          curl.exe -fsSLo descargas/7z.7z https://www.7-zip.org/a/7z2603-extra.7z
+          7z e -y -otarget/debug/deps descargas/7z.7z x64/7za.exe | Out-Null
           cargo test -p nucleo --no-fail-fast 2>&1 | Tee-Object pruebas.txt | Select-Object -Last 60
           $codigo = $LASTEXITCODE
           $r = (Select-String -Path pruebas.txt -Pattern 'test result: ', 'FAILED', 'panicked' | ForEach-Object { $_.Line.Trim() }) -join ' | '
           "::notice title=pruebas del motor::$r"
           exit $codigo
-      - name: Instalador
+      - uses: actions/cache/save@v4
         if: ${{ !cancelled() }}
-        working-directory: caronte2
+        with:
+          path: |
+            ~/.cargo/registry
+            caronte2/target
+          key: motor-${{ hashFiles('caronte2/Cargo.lock') }}-${{ github.sha }}
+  instalador:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            caronte2/target
+          key: instalador-${{ hashFiles('caronte2/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: instalador-
+      - name: Compilar
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --target x86_64-pc-windows-msvc
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            caronte2/target
+          key: instalador-${{ hashFiles('caronte2/Cargo.lock') }}-${{ github.sha }}
+      - name: Crear el instalador
+        working-directory: caronte2/instalador
         run: |
-          cargo build --release --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE) { exit 1 }
-          cd instalador
-          & 'C:\Program Files (x86)\NSIS\makensis.exe' -V2 -DVERSION=9.9.9 caronte.nsi
+          mkdir -Force descargas, salida | Out-Null
+          curl.exe -fsSLo descargas/7z.7z https://www.7-zip.org/a/7z2603-extra.7z
+          7z e -y -odescargas descargas/7z.7z x64/7za.exe License.txt | Out-Null
+          Move-Item -Force descargas/License.txt descargas/7-Zip-licencia.txt
+          $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe'
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress | Out-Null }
+          & $nsis '-V2' '-DVERSION=9.9.9' 'caronte.nsi'
           if ($LASTEXITCODE) { exit 1 }
       - name: Instalar, romper, reinstalar, copiar y desinstalar
-        if: ${{ !cancelled() }}
-        run: ./caronte2/instalador/probar-en-windows.ps1 -Instalador caronte2/instalador/salida/CaronteSync-9.9.9-instalador.exe
+        run: ./instalador/probar-en-windows.ps1 -Instalador instalador/salida/CaronteSync-9.9.9-instalador.exe
