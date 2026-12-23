@@ -52,6 +52,11 @@ pub fn fecha(f: NaiveDateTime, ahora: NaiveDateTime) -> String {
     }
 }
 
+pub fn mayuscula(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|p| p.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
 /// "a, b y c"
 pub fn lista(partes: &[String]) -> String {
     match partes {

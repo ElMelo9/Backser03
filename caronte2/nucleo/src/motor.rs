@@ -198,7 +198,9 @@ fn copiar(
             Err(x) => {
                 log::error!("{}: {}: {x}", tarea.nombre, l.nombre);
                 paso(e, &l.nombre, x.to_string(), reloj, false);
-                errores.push(format!("{}: {x}", l.nombre));
+                // Muchos errores ya nombran la carpeta: no se repite.
+                let x = x.to_string();
+                errores.push(if x.contains(&l.nombre) { texto::mayuscula(&x) } else { format!("{}: {x}", l.nombre) });
                 fallaron.push(l.destino.id().into());
             }
         }
@@ -380,6 +382,6 @@ fn limpiar_viejas(t: &Trabajo, l: &Listo, estado: &mut EstadoTarea, p: &Progreso
         }
     }
     if borradas > 0 {
-        paso(e, format!("Limpieza en {}", l.nombre), format!("{borradas} copias viejas borradas"), reloj, true);
+        paso(e, format!("Limpieza en {}", l.nombre), if borradas == 1 { "1 copia vieja borrada".into() } else { format!("{borradas} copias viejas borradas") }, reloj, true);
     }
 }

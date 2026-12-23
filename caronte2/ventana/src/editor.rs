@@ -53,13 +53,17 @@ pub fn conectar(c: &Ctx, v: &Principal) {
         let Some(v) = x.v.upgrade() else { return };
         let a = v.global::<App>();
         if nube && x.m.lock().unwrap().config.cuentas.is_empty() {
-            avisar(&v, "Primero vincule una cuenta en Ajustes, y vuelva a esta tarea.", true);
+            // Se vincula aquí mismo, sin perder lo que se lleva escrito.
+            avisar(&v, "Vincule una cuenta y pulse otra vez «Agregar nube».", false);
+            a.invoke_abrir_vinculo();
             return;
         }
         let nombre = Some(a.get_ed_nombre().trim().to_string()).filter(|n| !n.is_empty()).unwrap_or("CaronteSync".into());
         let d = FilaDestino { nube, carpeta: if nube { format!("/Respaldos/{nombre}").into() } else { "".into() }, ..Default::default() };
         poner_destinos(&a, |l| l.push(d));
-        a.invoke_cambio();
+        let i = a.get_ed_destinos().row_count() - 1;
+        a.invoke_destino_cambio(i as i32);
+        probar(&x, &v, i);
     });
     let x = c.clone();
     a.on_quitar_destino(move |i| {
@@ -315,6 +319,7 @@ fn numero(s: &str) -> u32 {
 /// Actualiza la frase de resumen y las notas.
 fn refrescar(c: &Ctx, v: &Principal, o: &Original) {
     let a = v.global::<App>();
+    a.set_ed_error("".into());
     let (nota, color) = nota_clave(&a);
     a.set_ed_nota_clave(nota.into());
     a.set_ed_color_clave(color);

@@ -250,6 +250,11 @@ fn vincula_cuentas_y_avisa_por_telegram() {
     b.esperar(2);
     std::thread::sleep(std::time::Duration::from_millis(300));
     let m = n.lock().unwrap().mensajes.clone();
+    assert!(!m.iter().any(|x| x.contains("Resumen")), "{m:?}");
+    b.c.revisar(ahora().date().and_hms_opt(8, 0, 1).unwrap() + Duration::days(1), &mut HashSet::new());
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let r = n.lock().unwrap().mensajes.iter().find(|x| x.contains("Resumen")).cloned().unwrap_or_default();
+    assert!(r.contains("⚠️ Uno: No queda espacio en Dropbox"), "{r}");
     assert!(m.iter().any(|x| x.starts_with("✅ Uno: copia correcta")), "{m:?}");
-    assert!(m.iter().any(|x| x.starts_with("❌ Uno no se copió. Dropbox: no queda espacio en Dropbox. Se reintentará")), "{m:?}");
+    assert!(m.iter().any(|x| x.starts_with("❌ Uno no se copió. No queda espacio en Dropbox. Se reintentará")), "{m:?}");
 }

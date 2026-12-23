@@ -250,6 +250,7 @@ pub fn mostrar(c: &Ctx, v: &Principal) {
     a.set_limite(cfg.ajustes.limite_mbps.to_string().into());
     a.set_temporal(cfg.ajustes.carpeta_temporal.as_str().into());
 
+    a.set_cuentas_nombres(ModelRc::new(VecModel::from(cfg.cuentas.iter().map(|x| SharedString::from(editor::nombre_cuenta(x))).collect::<Vec<_>>())));
     let filas: Vec<FilaCuenta> = cfg.cuentas.iter().map(|x| FilaCuenta {
         id: x.id.as_str().into(), nombre: x.servicio.nombre().into(), titular: x.titular.as_str().into(), estado: "Vinculada".into(), espacio: "".into(), color: 4,
     }).collect();

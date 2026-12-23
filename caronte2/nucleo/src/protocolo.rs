@@ -60,6 +60,8 @@ pub struct EstadoGeneral {
     pub hay_rar: bool,
     /// Cambia cuando termina una copia: la ventana sabe que debe releer el historial.
     pub terminadas: u64,
+    /// Cambia con cada cambio de la configuración.
+    pub revision: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]

@@ -1,5 +1,5 @@
-import { ScrollView, ComboBox, ListView } from "std-widgets.slint";
-import { C, Titulo, Ayuda, Fuerte, Boton, Tarjeta, Separador } from "base.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
+import { C, Lista, Campo, Titulo, Ayuda, Fuerte, Boton, Tarjeta, Separador } from "base.slint";
 import { App, FilaHistorial } from "datos.slint";
 
 component Texto inherits Text {
@@ -24,6 +24,7 @@ component Fila inherits Rectangle {
     property <length> t: cabecera ? 13px : 15px;
     property <color> c: cabecera ? C.gris : C.texto;
     HorizontalLayout {
+        x: 0;
         padding-left: 16px;
         padding-right: 16px;
         Texto { width: util * 0.30; text: h.tarea; font-weight: 600; font-size: t; color: c; }
@@ -42,8 +43,8 @@ export component Historial inherits VerticalLayout {
         vertical-stretch: 0;
         spacing: 12px;
         Titulo { text: "Historial"; horizontal-stretch: 1; }
-        ComboBox { width: 210px; height: 40px; model: App.filtro-tareas; current-index <=> App.filtro-tarea; selected => { App.filtrar(); } }
-        ComboBox { width: 180px; height: 40px; model: ["Todos los resultados", "Correctas", "Con error"]; current-index <=> App.filtro-resultado; selected => { App.filtrar(); } }
+        Lista { width: 210px; model: App.filtro-tareas; current-index <=> App.filtro-tarea; selected => { App.filtrar(); } }
+        Lista { width: 180px; model: ["Todos los resultados", "Correctas", "Con error"]; current-index <=> App.filtro-resultado; selected => { App.filtrar(); } }
         Boton { texto: "Exportar a Excel"; pulsado => { App.exportar(); } }
     }
     HorizontalLayout {

@@ -30,6 +30,7 @@ component Fila inherits Rectangle {
     accessible-label: t.nombre + ", " + t.estado;
     zona := TouchArea { mouse-cursor: pointer; clicked => { App.editar-tarea(t.id); } }
     HorizontalLayout {
+        x: 0;
         Celda {
             width: resto * 0.29;
             Fuerte { text: t.nombre; overflow: elide; color: t.activa ? C.texto : C.gris; }
@@ -166,6 +167,7 @@ export component Inicio inherits ScrollView {
                     height: 42px;
                     property <length> resto: self.width - 170px;
                     HorizontalLayout {
+                        x: 0;
                         Celda { width: resto * 0.29; Cabecera { text: "Tarea"; } }
                         Celda { width: resto * 0.25; Cabecera { text: "Destinos"; } }
                         Celda { width: resto * 0.27; Cabecera { text: "Última copia"; } }

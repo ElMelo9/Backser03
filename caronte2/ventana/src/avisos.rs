@@ -17,9 +17,7 @@ pub fn de(e: &Ejecucion) {
 
 #[cfg(windows)]
 pub fn mostrar(titulo: &str, texto: &str) {
-    use tauri_winrt_notification::Toast;
-    // El identificador lo registra el instalador; sin él, Windows no muestra el aviso.
-    let _ = Toast::new("CaronteSync.Ventana").title(titulo).text1(texto).show();
+    crate::icono::avisar(titulo, texto);
 }
 
 #[cfg(not(windows))]

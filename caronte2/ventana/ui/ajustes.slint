@@ -1,5 +1,5 @@
-import { ScrollView, ComboBox, LineEdit, AboutSlint } from "std-widgets.slint";
-import { C, Titulo, Ayuda, Fuerte, Boton, Campo, Marca, Opcion, Tarjeta, Paso } from "base.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+import { C, Lista, Titulo, Ayuda, Fuerte, Boton, Campo, Marca, Opcion, Tarjeta, Paso } from "base.slint";
 import { App } from "datos.slint";
 
 export component Ajustes inherits VerticalLayout {
@@ -54,7 +54,7 @@ export component Ajustes inherits VerticalLayout {
                             VerticalLayout {
                                 spacing: 6px;
                                 Fuerte { text: "Enviar a"; }
-                                ComboBox { min-width: 200px; height: 40px; model: App.tg-chats; current-index <=> App.tg-chat; }
+                                Lista { width: 220px; model: App.tg-chats; current-index <=> App.tg-chat; }
                             }
                             VerticalLayout { alignment: end; Boton { texto: "Detectar"; pulsado => { App.detectar-chats(); } } }
                         }
@@ -73,7 +73,7 @@ export component Ajustes inherits VerticalLayout {
                             alignment: start;
                             spacing: 10px;
                             VerticalLayout { alignment: center; Marca { texto: "Limitar la subida a la nube en horario de oficina"; puesta <=> App.limitar; } }
-                            LineEdit { width: 70px; height: 40px; font-size: 15px; input-type: number; text <=> App.limite; enabled: App.limitar; }
+                            Campo { width: 70px; input-type: number; text <=> App.limite; enabled: App.limitar; }
                             Text { text: "Mbps"; font-size: 15px; color: C.texto; vertical-alignment: center; }
                         }
                         Ayuda { text: "De lunes a viernes, de 8:00 a 18:00."; }

@@ -92,9 +92,6 @@ Section "CaronteSync" Principal
 
   SetShellVarContext all
   CreateShortcut "$SMPROGRAMS\CaronteSync.lnk" "$INSTDIR\CaronteSync.exe"
-  ; Nombre e icono de los avisos de Windows
-  WriteRegStr HKLM "Software\Classes\AppUserModelId\CaronteSync.Ventana" "DisplayName" "CaronteSync"
-  WriteRegStr HKLM "Software\Classes\AppUserModelId\CaronteSync.Ventana" "IconUri" "$INSTDIR\CaronteSync.exe"
 
   WriteRegStr HKLM "Software\CaronteSync2" "Carpeta" "$INSTDIR"
   WriteUninstaller "$INSTDIR\desinstalar.exe"
@@ -143,7 +140,6 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${BAJA}"
   DeleteRegKey HKLM "Software\CaronteSync2"
-  DeleteRegKey HKLM "Software\Classes\AppUserModelId\CaronteSync.Ventana"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CaronteSync"
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "¿Borrar también la configuración, las claves guardadas y el historial?$\r$\n$\r$\nLas copias de seguridad no se tocan." /SD IDNO IDNO conservar
     RMDir /r "$APPDATA\CaronteSync"

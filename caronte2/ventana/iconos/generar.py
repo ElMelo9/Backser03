@@ -1,7 +1,7 @@
 """Dibuja los iconos de CaronteSync a partir de los trazos del boceto.
 
 Uso: python3 generar.py   (necesita cairosvg y Pillow)
-Crea caronte.ico y, para la bandeja, bandeja_<estado>_<cuadro>_<tamaño>.png
+Crea caronte.ico y, para la bandeja, bandeja/<estado>_<cuadro>_<tamaño>.png
 """
 import io
 import cairosvg
@@ -51,4 +51,5 @@ if __name__ == "__main__":
     imagenes[-1].save("caronte.png")
     for estado, cuadros in ESTADOS.items():
         for i, s in enumerate(cuadros):
-            png(s, 32).save(f"bandeja_{estado}_{i}.png")
+            for n in (16, 20, 24, 32):     # 100, 125, 150 y 200 % de escala
+                png(s, n).save(f"bandeja/{estado}_{i}_{n}.png")

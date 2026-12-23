@@ -56,7 +56,7 @@ fn nombre(r: Resultado) -> &'static str {
     match r {
         Resultado::Correcta => "Correcta",
         Resultado::ConAvisos => "Con avisos",
-        Resultado::EsperaDisco => "Espera un disco",
+        Resultado::EsperaDisco => "Falta un disco",
         Resultado::Error => "Error",
         Resultado::Detenida => "Detenida",
     }
@@ -118,7 +118,7 @@ fn detalle(c: &Ctx, v: &Principal, i: i32) {
         r.push(format!("{}.", e.mensaje.trim_end_matches('.')));
     }
     if e.tamano > 0 && e.originales > e.tamano {
-        r.push(format!("{} quedaron en {}: un {} % menos.", texto::tamano(e.originales), texto::tamano(e.tamano), 100 - e.tamano * 100 / e.originales));
+        r.push(format!("{} quedaron en {}: un {} % menos.", texto::tamano(e.originales), texto::tamano(e.tamano), (100 - e.tamano * 100 / e.originales).min(99)));
     }
     if r.is_empty() {
         r.push(format!("{}.", nombre(e.resultado)));

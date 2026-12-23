@@ -1,5 +1,5 @@
-import { ScrollView, ComboBox, LineEdit } from "std-widgets.slint";
-import { C, Titulo, Ayuda, Fuerte, Boton, Campo, Opcion, Marca, Tarjeta, Paso } from "base.slint";
+import { ScrollView } from "std-widgets.slint";
+import { C, Lista, Titulo, Ayuda, Fuerte, Boton, Campo, Opcion, Marca, Tarjeta, Paso } from "base.slint";
 import { App, FilaDestino } from "datos.slint";
 
 component Dia inherits Rectangle {
@@ -29,7 +29,7 @@ component Numero inherits HorizontalLayout {
     in property <string> texto;
     in-out property <string> valor;
     spacing: 8px;
-    LineEdit { width: 70px; height: 40px; font-size: 15px; input-type: number; text <=> root.valor; edited => { App.cambio(); } }
+    Campo { width: 70px; input-type: number; text <=> root.valor; edited => { App.cambio(); } }
     Text { text: root.texto; font-size: 15px; color: C.texto; vertical-alignment: center; }
 }
 
@@ -112,7 +112,7 @@ export component EditorTarea inherits VerticalLayout {
                         HorizontalLayout {
                             spacing: 12px;
                             Fuerte { text: "Formato"; vertical-alignment: center; }
-                            ComboBox { width: 110px; height: 40px; model: ["ZIP", "7z", "RAR"]; current-index <=> App.ed-formato; selected => { App.cambio(); } }
+                            Lista { width: 110px; model: ["ZIP", "7z", "RAR"]; current-index <=> App.ed-formato; selected => { App.cambio(); } }
                             Ayuda { text: App.ed-nota-formato; vertical-alignment: center; horizontal-stretch: 1; }
                         }
                         Opcion { casilla: true; titulo: "Proteger con clave"; detalle: "Si se pierde la clave, la copia no se puede recuperar."; elegida: App.ed-cifrar; pulsada => { App.ed-cifrar = !App.ed-cifrar; App.cambio(); } }
@@ -126,11 +126,15 @@ export component EditorTarea inherits VerticalLayout {
                                 HorizontalLayout {
                                     spacing: 12px;
                                     VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        preferred-width: 0px;
                                         spacing: 6px;
                                         Fuerte { text: "Clave"; }
                                         Campo { input-type: App.ed-mostrar ? text : password; text <=> App.ed-clave; placeholder-text: App.ed-clave-guardada ? "Clave guardada" : ""; edited => { App.cambio(); } }
                                     }
                                     VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        preferred-width: 0px;
                                         spacing: 6px;
                                         Fuerte { text: "Repita la clave"; }
                                         Campo { input-type: App.ed-mostrar ? text : password; text <=> App.ed-clave2; placeholder-text: App.ed-clave-guardada ? "Clave guardada" : ""; edited => { App.cambio(); } }
@@ -173,7 +177,7 @@ export component EditorTarea inherits VerticalLayout {
                                 }
                                 if d.nube: HorizontalLayout {
                                     spacing: 12px;
-                                    ComboBox { min-width: 200px; height: 40px; model: App.cuentas-nombres; current-index <=> d.cuenta; selected => { App.destino-cambio(i); } }
+                                    Lista { width: 220px; model: App.cuentas-nombres; current-index <=> d.cuenta; selected => { App.destino-cambio(i); } }
                                     Campo { text <=> d.carpeta; placeholder-text: "/Respaldos"; edited => { App.destino-cambio(i); } }
                                 }
                                 if d.nota != "": Text { text: d.nota; color: C.estado(d.color); font-size: 13px; wrap: word-wrap; }
@@ -204,7 +208,7 @@ export component EditorTarea inherits VerticalLayout {
                             spacing: 8px;
                             for n[i] in ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]: Dia { texto: n; puesto: App.ed-dias[i]; pulsado => { App.alternar-dia(i); } }
                             Fuerte { text: "  a las"; vertical-alignment: center; }
-                            LineEdit { width: 80px; height: 40px; font-size: 15px; text <=> App.ed-hora; edited => { App.cambio(); } }
+                            Campo { width: 80px; text <=> App.ed-hora; edited => { App.cambio(); } }
                         }
                         if App.ed-horario == 1: HorizontalLayout {
                             alignment: start;

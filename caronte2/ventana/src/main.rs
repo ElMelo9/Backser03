@@ -9,6 +9,8 @@ mod inicio;
 mod sistema;
 #[cfg(windows)]
 mod bandeja;
+#[cfg(windows)]
+mod icono;
 
 use nucleo::error::R;
 use nucleo::modelo::Config;
@@ -113,7 +115,8 @@ fn iniciar() -> Result<(), slint::PlatformError> {
         v.show()?;
     }
     vigilar(c.clone());
-    if let Ok(pagina) = std::env::var("CARONTE_PAGINA") {
+    #[cfg(debug_assertions)]
+    if let Some(pagina) = std::env::var("CARONTE_PAGINA").ok().filter(|p| !p.is_empty()) {
         v.global::<App>().set_pagina(pagina.into());
     }
     slint::run_event_loop_until_quit()
@@ -123,7 +126,7 @@ fn iniciar() -> Result<(), slint::PlatformError> {
 fn vigilar(c: Ctx) {
     std::thread::spawn(move || {
         let mut antes: Option<u64> = None;
-        let mut activo = false;
+        let mut revision = 0;
         loop {
             let r: R<Respuesta> = pedir(&Peticion::Estado);
             let (estado, problema) = match r {
@@ -131,10 +134,11 @@ fn vigilar(c: Ctx) {
                 Ok(_) => (None, "El servicio es de otra versión. Vuelva a instalar CaronteSync.".into()),
                 Err(e) => (None, e.to_string()),
             };
-            if estado.is_some() && !activo {
+            let nueva = estado.as_ref().map_or(0, |e| e.revision);
+            if nueva != 0 && nueva != revision {
                 c.recargar();
             }
-            activo = estado.is_some();
+            revision = nueva;
             if let Some(e) = &estado {
                 if antes != Some(e.terminadas) {
                     if let Ok(Respuesta::Historial(h)) = pedir(&Peticion::Historial { limite: 1000 }) {

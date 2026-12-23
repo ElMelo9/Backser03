@@ -48,6 +48,7 @@ pub struct Central {
     detener: Arc<AtomicBool>,
     apagando: AtomicBool,
     terminadas: AtomicU64,
+    revision: AtomicU64,
     vinculo: Mutex<Option<Vinculo>>,
 }
 
@@ -69,6 +70,7 @@ impl Central {
             detener: Arc::default(),
             apagando: AtomicBool::new(false),
             terminadas: AtomicU64::new(0),
+            revision: AtomicU64::new(1),
             vinculo: Mutex::new(None),
         };
         c.limpiar_temporales();
@@ -126,7 +128,9 @@ impl Central {
     }
 
     fn guardar_config(&self, d: &Datos) -> R<()> {
-        config::guardar_config(&self.carpeta.join("config.json"), &d.config)
+        config::guardar_config(&self.carpeta.join("config.json"), &d.config)?;
+        self.revision.fetch_add(1, Ordering::Relaxed);
+        Ok(())
     }
 
     // --- Programador ---
@@ -403,9 +407,15 @@ impl Central {
                 if ajustes.limitar_subida && ajustes.limite_mbps == 0 {
                     return error("El límite de subida debe ser de al menos 1 Mbps.");
                 }
+                let recien = telegram.listo() && !d.config.telegram.listo();
                 d.config.telegram = telegram;
                 d.config.ajustes = ajustes;
                 self.guardar_o_volver(&mut d, antes)?;
+                if recien {
+                    // El primer resumen, mañana: hoy todavía no hay nada que contar.
+                    d.estado.resumen = Some(ahora().date());
+                    self.guardar_estado(&d);
+                }
                 Respuesta::Hecho
             }
             Peticion::Ejecutar(id) => {
@@ -671,6 +681,7 @@ impl Central {
             pausa: d.estado.pausa,
             hay_rar: externo::hay_rar(),
             terminadas: self.terminadas.load(Ordering::Relaxed),
+            revision: self.revision.load(Ordering::Relaxed),
             tareas: d.config.tareas.iter().map(|t| {
                 let e = d.estado.tareas.get(&t.id).unwrap_or(&vacio);
                 EstadoVisible {
