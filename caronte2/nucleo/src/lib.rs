@@ -1,6 +1,7 @@
 //! Núcleo de CaronteSync 2: todo lo que no depende de la ventana.
 //! Compila en Windows (donde se usa) y en Linux (donde se prueba casi todo).
 
+mod adelanto;
 pub mod comprimir;
 pub mod config;
 pub mod destino;

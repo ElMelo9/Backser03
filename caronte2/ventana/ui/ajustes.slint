@@ -95,7 +95,6 @@ export component Ajustes inherits VerticalLayout {
                     }
                     Paso {
                         titulo: "Configuración";
-                        ultimo: true;
                         HorizontalLayout {
                             alignment: start;
                             spacing: 12px;
@@ -105,7 +104,13 @@ export component Ajustes inherits VerticalLayout {
                         }
                         Ayuda { text: "El archivo no incluye claves ni permisos de las nubes."; }
                         HorizontalLayout { alignment: start; Boton { texto: "Abrir el registro"; pulsado => { App.abrir-registro(); } } }
-                        HorizontalLayout { alignment: start; AboutSlint { width: 120px; height: 70px; } }
+                    }
+                    Paso {
+                        titulo: "Acerca de";
+                        ultimo: true;
+                        Text { text: "CaronteSync " + App.version; font-size: 15px; font-weight: 600; color: C.texto; }
+                        Ayuda { text: "La ventana está hecha con Slint, una herramienta gratuita que pide mostrar su sello. No es un programa aparte ni hace nada en este equipo."; }
+                        HorizontalLayout { alignment: start; AboutSlint { width: 130px; height: 100px; } }
                     }
                 }
             }

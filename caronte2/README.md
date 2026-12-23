@@ -9,7 +9,7 @@ Google Drive. Cada tarea tiene su propia carpeta, sus destinos y su horario.
 
 ## Instalar
 
-1. Ejecute `CaronteSync-2.0.0-instalador.exe` como administrador. Windows puede avisar que el
+1. Ejecute `CaronteSync-2.0.1-instalador.exe` como administrador. Windows puede avisar que el
    editor es desconocido, porque el instalador no está firmado: *Más información → Ejecutar de
    todas formas*.
 2. Al terminar se abre la ventana. Pulse **Nueva tarea**.
@@ -50,6 +50,14 @@ copia anterior y la copia queda *Con avisos*. Para bases de SQL Server, copie lo
 **Si algo falla**, reintenta solo los destinos que fallaron a los 15, 30 y 45 minutos. Si el equipo
 estaba apagado a la hora de la copia, la hace al encenderse, una sola vez. Si se apaga a mitad de una
 copia, la repite al volver.
+
+**Si dos tareas coinciden**, van en fila: la segunda espera y empieza al terminar la primera. No se
+pierde ninguna. Si a una tarea le llega su propio turno mientras se copia, se hace una vez más al
+terminar.
+
+**Carpetas con miles de archivos pequeños.** El antivirus revisa cada archivo que se abre. Se abren
+varios a la vez para que la espera no se sume; aun así, la primera copia es la más lenta. Las
+siguientes solo abren lo que cambió.
 
 ## Recuperar archivos
 

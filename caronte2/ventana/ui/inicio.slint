@@ -82,7 +82,7 @@ component EnCurso inherits Rectangle {
                 accessible-label: "Avance de la copia";
                 accessible-value: App.cruce.porcentaje;
                 Rectangle { x: 0; y: 28px; width: parent.width; height: 4px; border-radius: 2px; background: #2A3A6B; }
-                Rectangle { x: 0; y: 28px; width: parent.width * App.cruce.parte; height: 4px; border-radius: 2px; background: C.oro; }
+                Rectangle { x: 0; y: 28px; width: parent.width * App.cruce.parte; height: 4px; border-radius: 2px; background: C.oro; animate width { duration: 900ms; easing: ease-out; } }
                 Image {
                     source: @image-url("../iconos/barca.svg");
                     width: 44px;

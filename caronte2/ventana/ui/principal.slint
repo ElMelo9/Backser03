@@ -124,10 +124,20 @@ export component Panel inherits Window {
                     Text { text: App.cruce.porcentaje; font-weight: 600; color: white; }
                 }
                 Rectangle {
-                    height: 4px;
-                    border-radius: 2px;
-                    background: #2A3A6B;
-                    Rectangle { x: 0; width: parent.width * App.cruce.parte; border-radius: 2px; background: C.oro; }
+                    height: 32px;
+                    accessible-role: progress-indicator;
+                    accessible-label: "Avance de la copia";
+                    accessible-value: App.cruce.porcentaje;
+                    Rectangle { x: 0; y: 24px; width: parent.width; height: 4px; border-radius: 2px; background: #2A3A6B; }
+                    Rectangle { x: 0; y: 24px; width: parent.width * App.cruce.parte; height: 4px; border-radius: 2px; background: C.oro; animate width { duration: 900ms; easing: ease-out; } }
+                    Image {
+                        source: @image-url("../iconos/barca.svg");
+                        width: 36px;
+                        height: 26px;
+                        y: 0px;
+                        x: clamp(parent.width * App.cruce.parte - 18px, 0px, parent.width - 36px);
+                        animate x { duration: 900ms; easing: ease-out; }
+                    }
                 }
                 Text { text: App.cruce.faltan == "" ? App.cruce.fase : App.cruce.faltan; font-size: 13px; color: C.laguna-suave; overflow: elide; }
             }

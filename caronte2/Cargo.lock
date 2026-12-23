@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "caronte-servicio"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "chrono",
  "log",
@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "nucleo"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -5167,7 +5167,7 @@ dependencies = [
 
 [[package]]
 name = "ventana"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "chrono",
  "nucleo",

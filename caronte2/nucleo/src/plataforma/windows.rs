@@ -30,7 +30,12 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Que un lector de tarjetas vacío no abra un mensaje de Windows ni frene el servicio.
 pub fn preparar_proceso() {
     use windows::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX};
-    unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX) };
+    use windows::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
+    unsafe {
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+        // Las copias ceden el procesador a los demás programas del servidor.
+        let _ = SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+    };
 }
 
 pub fn sin_ventana(c: &mut Command) {

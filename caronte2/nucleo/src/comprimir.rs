@@ -4,6 +4,7 @@
 //! cambió se pasa del ZIP anterior al nuevo tal cual, sin volver a leer ni comprimir el
 //! original. El resultado es siempre una copia completa.
 
+use crate::adelanto::{Adelanto, Hecho, PEQUENO};
 use crate::error::{error, Contexto, Fallo, R};
 use crate::escaneo::{modificado, Entrada};
 use crate::modelo::Formato;
@@ -57,7 +58,7 @@ const YA_COMPRIMIDAS: &[&str] = &[
     "m4a", "aac", "ogg", "mp4", "m4v", "mov", "avi", "mkv", "wmv", "docx", "xlsx", "pptx", "msi", "apk",
 ];
 
-fn opciones(rel: &str, tamano: u64, modificado: i64, clave: &str) -> SimpleFileOptions {
+pub(crate) fn opciones(rel: &str, tamano: u64, modificado: i64, clave: &str) -> SimpleFileOptions {
     let ext = rel.rsplit_once('.').map(|x| x.1.to_lowercase()).unwrap_or_default();
     let metodo = if YA_COMPRIMIDAS.contains(&ext.as_str()) { CompressionMethod::Stored } else { CompressionMethod::Deflated };
     let mut o = SimpleFileOptions::default()
@@ -100,8 +101,20 @@ impl ConClave for SimpleFileOptions {
 }
 
 /// ¿El archivo está abierto en exclusiva por otro programa?
-fn en_uso(e: &io::Error) -> bool {
+pub(crate) fn en_uso(e: &io::Error) -> bool {
     cfg!(windows) && matches!(e.raw_os_error(), Some(32) | Some(33))
+}
+
+/// Las pruebas simulan aquí un antivirus que demora cada apertura.
+#[doc(hidden)]
+pub static DEMORA_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn abrir(ruta: &Path) -> io::Result<File> {
+    let d = DEMORA_MS.load(std::sync::atomic::Ordering::Relaxed);
+    if d > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(d));
+    }
+    File::open(ruta)
 }
 
 type Instantanea<'a> = dyn FnMut() -> R<PathBuf> + 'a;
@@ -132,15 +145,43 @@ pub fn crear_zip(
     let mut cuenta = Cuenta::default();
     let mut ocupados = vec![];
 
-    for e in entradas {
-        progreso.comprobar()?;
-        if e.carpeta {
-            zip.add_directory(e.rel.as_str(), opciones(&e.rel, 0, e.modificado, "")).con(|| e.rel.clone())?;
-            continue;
-        }
-        if let Some((z, mv)) = &mut viejo {
-            let igual = mv.archivos.get(&e.rel).filter(|f| f.tamano == e.tamano && f.modificado == e.modificado).cloned();
-            if let Some(ficha) = igual {
+    // Lo que sigue igual se pasa de la copia anterior; lo demás hay que leerlo.
+    let igual = |e: &Entrada, viejo: &Option<(ZipArchive<BufReader<File>>, &Manifiesto)>| -> Option<Ficha> {
+        let (z, mv) = viejo.as_ref()?;
+        let f = mv.archivos.get(&e.rel).filter(|f| f.tamano == e.tamano && f.modificado == e.modificado)?;
+        z.index_for_name(&e.rel).map(|_| f.clone())
+    };
+    let pequenos: Vec<&Entrada> = entradas.iter()
+        .filter(|e| !e.carpeta && e.tamano <= PEQUENO && igual(e, &viejo).is_none()).collect();
+    let adelanto = Adelanto::nuevo(pequenos, clave, progreso);
+    std::thread::scope(|s| -> R<()> {
+        let _cierre = adelanto.empezar(s);
+        let mut pedidos = 0;
+        for e in entradas {
+            progreso.comprobar()?;
+            if e.carpeta {
+                zip.add_directory(e.rel.as_str(), opciones(&e.rel, 0, e.modificado, "")).con(|| e.rel.clone())?;
+                continue;
+            }
+            let ficha = igual(e, &viejo);
+            if ficha.is_none() && e.tamano <= PEQUENO {
+                pedidos += 1;
+                match adelanto.recoger(pedidos - 1)? {
+                    Hecho::Listo { zip: uno, ficha, aviso } => {
+                        let mut uno = ZipArchive::new(io::Cursor::new(uno))?;
+                        zip.raw_copy_file(uno.by_index_raw(0)?).con(|| e.rel.clone())?;
+                        cuenta.nuevos += 1;
+                        cuenta.bytes_originales += ficha.tamano;
+                        m.archivos.insert(e.rel.clone(), ficha);
+                        avisos.extend(aviso);
+                    }
+                    Hecho::Ocupado => ocupados.push(e),
+                    Hecho::Aviso(a) => avisos.push(a),
+                    Hecho::Fallo(f) => return Err(f),
+                }
+                continue;
+            }
+            if let (Some(ficha), Some((z, _))) = (ficha, &mut viejo) {
                 if pasar(z, &mut zip, &e.rel, ficha.tamano)? {
                     m.archivos.insert(e.rel.clone(), ficha);
                     cuenta.reutilizados += 1;
@@ -149,16 +190,17 @@ pub fn crear_zip(
                     continue;
                 }
             }
-        }
-        match File::open(&e.ruta) {
-            Ok(f) => agregar(&mut zip, &mut m, &mut cuenta, e, f, clave, progreso, avisos)?,
-            Err(x) if en_uso(&x) => ocupados.push(e),
-            Err(x) => {
-                avisos.push(format!("{}: {x}", e.rel));
-                progreso.sumar(e.tamano);
+            match abrir(&e.ruta) {
+                Ok(f) => agregar(&mut zip, &mut m, &mut cuenta, e, f, clave, progreso, avisos)?,
+                Err(x) if en_uso(&x) => ocupados.push(e),
+                Err(x) => {
+                    avisos.push(format!("{}: {x}", e.rel));
+                    progreso.sumar(e.tamano);
+                }
             }
         }
-    }
+        Ok(())
+    })?;
 
     if !ocupados.is_empty() {
         let foto = instantanea();
@@ -213,41 +255,65 @@ fn agregar<W: Write + io::Seek>(
     progreso: &Progreso, avisos: &mut Vec<String>,
 ) -> R<()> {
     zip.start_file(e.rel.as_str(), opciones(&e.rel, e.tamano, e.modificado, clave)).con(|| e.rel.clone())?;
-    // take: si el archivo crece mientras se lee (un registro), se guarda hasta donde medía.
-    let mut lector = progreso.leer(f).take(e.tamano);
+    match leer_y_escribir(&f, e, zip, progreso)? {
+        Leido::Error(x) => {
+            // Error de lectura a mitad de un archivo: se descarta ese archivo, no la copia.
+            zip.abort_file()?;
+            avisos.push(format!("{}: {x}", e.rel));
+        }
+        Leido::Bien { tamano, huella, cambio } => {
+            let (modificado, aviso) = fecha_para_anotar(e, cambio);
+            avisos.extend(aviso);
+            m.archivos.insert(e.rel.clone(), Ficha { tamano, modificado, huella });
+            cuenta.nuevos += 1;
+            cuenta.bytes_originales += tamano;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) enum Leido {
+    /// `cambio`: alguien lo modificó mientras se leía.
+    Bien { tamano: u64, huella: String, cambio: bool },
+    /// No se pudo leer el original.
+    Error(Fallo),
+}
+
+/// Lee un archivo, calcula su huella y lo escribe. Err = no se pudo escribir, o se detuvo.
+pub(crate) fn leer_y_escribir(f: &File, e: &Entrada, salida: &mut impl Write, progreso: &Progreso) -> R<Leido> {
+    // take: si el archivo crece mientras se lee (un registro), se guarda hasta donde medía al abrirlo.
+    // Se pregunta al archivo y no a la lista de la carpeta, que en Windows puede estar atrasada.
+    let antes = f.metadata().map(|x| (x.len(), modificado(&x))).unwrap_or((e.tamano, e.modificado));
+    let mut lector = progreso.leer(f).take(antes.0);
     let mut suma = Sha256::new();
-    let mut bloque = vec![0u8; 1 << 18];
+    let mut bloque = vec![0u8; (e.tamano as usize).clamp(1, 1 << 18)];
     let mut leido = 0;
     loop {
         let n = match lector.read(&mut bloque) {
             Ok(0) => break,
             Ok(n) => n,
             Err(x) if x.kind() == io::ErrorKind::Interrupted => continue,
-            Err(x) => {
-                let fallo = Fallo::from(x);
-                if fallo == Fallo::Detenido {
-                    return Err(fallo);
-                }
-                // Error de lectura a mitad de un archivo: se descarta ese archivo, no la copia.
-                zip.abort_file()?;
-                avisos.push(format!("{}: {fallo}", e.rel));
-                return Ok(());
-            }
+            Err(x) => match Fallo::from(x) {
+                Fallo::Detenido => return Err(Fallo::Detenido),
+                x => return Ok(Leido::Error(x)),
+            },
         };
         suma.update(&bloque[..n]);
-        zip.write_all(&bloque[..n]).con(|| "No se pudo escribir la copia".into())?;
+        salida.write_all(&bloque[..n]).con(|| "No se pudo escribir la copia".into())?;
         leido += n as u64;
     }
-    let mut modificado_antes = e.modificado;
-    let ahora = std::fs::metadata(&e.ruta).map(|x| (x.len(), modificado(&x))).unwrap_or((leido, e.modificado));
-    if leido != e.tamano || ahora != (e.tamano, e.modificado) {
-        avisos.push(format!("{}: cambió mientras se copiaba; se volverá a copiar la próxima vez", e.rel));
-        modificado_antes = i64::MIN;     // no coincidirá: la próxima copia lo lee de nuevo
+    let despues = f.metadata().map(|x| (x.len(), modificado(&x))).unwrap_or(antes);
+    Ok(Leido::Bien { tamano: leido, huella: hex(&suma.finalize()), cambio: leido != antes.0 || despues != antes })
+}
+
+/// La fecha que se anota. Si el archivo cambió mientras se leía, una que no va a coincidir:
+/// así la próxima copia lo vuelve a leer.
+pub(crate) fn fecha_para_anotar(e: &Entrada, cambio: bool) -> (i64, Option<String>) {
+    if cambio {
+        (i64::MIN, Some(format!("{}: cambió mientras se copiaba; se volverá a copiar la próxima vez", e.rel)))
+    } else {
+        (e.modificado, None)
     }
-    m.archivos.insert(e.rel.clone(), Ficha { tamano: leido, modificado: modificado_antes, huella: hex(&suma.finalize()) });
-    cuenta.nuevos += 1;
-    cuenta.bytes_originales += leido;
-    Ok(())
 }
 
 /// Descomprime el ZIP entero y compara cada archivo con la huella del original.

@@ -225,6 +225,36 @@ fn repite_la_copia_que_corto_un_apagado() {
 }
 
 #[test]
+fn dos_tareas_a_la_vez_van_en_fila() {
+    let b = Banco::nuevo();
+    b.t.escribir("origen/grande.bin", azar(80_000_000));
+    b.t.escribir("otra/x.txt", "x");
+    let mut uno = b.tarea();
+    uno.horario = Horario::Horas { cada: 1 };
+    let mut dos = Tarea { nombre: "Dos".into(), origen: b.t.0.join("otra").to_string_lossy().into(), ..uno.clone() };
+    dos.horario = Horario::Horas { cada: 2 };
+    b.bien(Peticion::GuardarTarea(uno));
+    b.bien(Peticion::GuardarTarea(dos));
+    b.c.arrancar();
+    let mut d = HashSet::new();
+    b.c.revisar(ahora() + Duration::minutes(61), &mut d);
+    while b.estado().en_curso.is_none() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    // Llega la hora de la segunda con la primera todavía en marcha: espera, no se pierde.
+    b.c.revisar(ahora() + Duration::minutes(121), &mut d);
+    let e = b.estado();
+    assert_eq!(e.en_curso.unwrap().nombre, "Uno");
+    assert!(!e.en_cola.is_empty());
+    b.esperar(2);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    b.esperar(2);
+    let h = b.historial();
+    assert!(h.iter().all(|x| x.resultado == Resultado::Correcta), "{h:?}");
+    assert!(h.iter().any(|x| x.nombre == "Dos"));
+}
+
+#[test]
 fn detener_a_mano_no_la_repite() {
     let b = Banco::nuevo();
     b.t.escribir("origen/grande.bin", azar(120_000_000));
