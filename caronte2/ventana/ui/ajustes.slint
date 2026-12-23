@@ -91,6 +91,7 @@ export component Ajustes inherits VerticalLayout {
                     Paso {
                         titulo: "Windows";
                         Marca { texto: "Mostrar el icono junto al reloj al iniciar sesión"; puesta <=> App.al-iniciar; cambio => { App.cambiar-inicio(App.al-iniciar); } }
+                        Marca { texto: "Animar el icono mientras copia"; puesta <=> App.animar; cambio => { App.cambiar-animar(App.animar); } }
                         Ayuda { text: "Las copias se hacen aunque nadie inicie sesión."; }
                     }
                     Paso {

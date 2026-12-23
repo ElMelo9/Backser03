@@ -110,6 +110,43 @@ pub fn ya_abierta() -> bool {
 #[cfg(not(windows))]
 pub fn escuchar_otra_instancia(_: Weak<Principal>) {}
 
+// --- Animación del icono ---
+
+#[cfg(windows)]
+const CLAVE_PROPIA: &str = "Software\\CaronteSync2";
+
+/// Activada, salvo que este usuario la haya apagado.
+#[cfg(windows)]
+pub fn animar() -> bool {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let (mut v, mut n) = (1u32, 4u32);
+    let r = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, &HSTRING::from(CLAVE_PROPIA), &HSTRING::from("Animar"), RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as _), Some(&mut n))
+    };
+    r.is_err() || v != 0
+}
+
+#[cfg(windows)]
+pub fn poner_animar(si: bool) -> Result<(), String> {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD};
+    let v = si as u32;
+    let r = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(CLAVE_PROPIA), &HSTRING::from("Animar"), REG_DWORD.0, Some(&v as *const _ as _), 4) };
+    crate::bandeja::rehacer();
+    r.ok().map_err(|e| e.message())
+}
+
+#[cfg(not(windows))]
+pub fn animar() -> bool {
+    true
+}
+
+#[cfg(not(windows))]
+pub fn poner_animar(_: bool) -> Result<(), String> {
+    Ok(())
+}
+
 // --- Icono al iniciar sesión ---
 
 #[cfg(windows)]

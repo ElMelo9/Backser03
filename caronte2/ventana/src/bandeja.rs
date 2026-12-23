@@ -150,9 +150,10 @@ pub fn actualizar(e: Option<&EstadoGeneral>, filas: &[FilaTarea]) {
         }
         if b.estado != estado {
             b.reloj.stop();
-            // El cuadro 2 es la flecha centrada: queda fija si Windows tiene las animaciones desactivadas.
+            // El cuadro 2 es la flecha centrada: queda fija si se apagó la animación en Ajustes. No se usa
+            // el ajuste de Windows: en los servidores y por escritorio remoto viene apagado para todos.
             b.cuadro = if estado == "copiando" { 2 } else { 0 };
-            if estado == "copiando" && animaciones() {
+            if estado == "copiando" && sistema::animar() {
                 b.reloj.start(TimerMode::Repeated, Duration::from_millis(180), siguiente_cuadro);
             }
         }
@@ -170,9 +171,7 @@ fn siguiente_cuadro() {
     });
 }
 
-fn animaciones() -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
-    let mut si = windows::core::BOOL(1);
-    let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut si as *mut _ as _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
-    si.as_bool()
+/// Al cambiar la opción de animar, para que se note sin esperar a la próxima copia.
+pub fn rehacer() {
+    B.with(|b| b.borrow_mut().estado = "");
 }

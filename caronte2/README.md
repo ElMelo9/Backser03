@@ -9,7 +9,7 @@ Google Drive. Cada tarea tiene su propia carpeta, sus destinos y su horario.
 
 ## Instalar
 
-1. Ejecute `CaronteSync-2.0.1-instalador.exe` como administrador. Windows puede avisar que el
+1. Ejecute `CaronteSync-2.0.2-instalador.exe` como administrador. Windows puede avisar que el
    editor es desconocido, porque el instalador no está firmado: *Más información → Ejecutar de
    todas formas*.
 2. Al terminar se abre la ventana. Pulse **Nueva tarea**.

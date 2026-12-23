@@ -140,6 +140,7 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${BAJA}"
   DeleteRegKey HKLM "Software\CaronteSync2"
+  DeleteRegKey HKCU "Software\CaronteSync2"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CaronteSync"
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "¿Borrar también la configuración, las claves guardadas y el historial?$\r$\n$\r$\nLas copias de seguridad no se tocan." /SD IDNO IDNO conservar
     RMDir /r "$APPDATA\CaronteSync"

@@ -115,6 +115,8 @@ export global App {
     in-out property <string> limite: "10";
     in-out property <string> temporal;
     in-out property <bool> al-iniciar;
+    in-out property <bool> animar: true;
+    callback cambiar-animar(bool);
     callback detectar-chats();
     callback probar-telegram();
     callback examinar-temporal();

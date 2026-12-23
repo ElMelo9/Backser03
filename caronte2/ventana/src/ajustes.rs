@@ -8,6 +8,14 @@ use slint::{ModelRc, SharedString, VecModel};
 pub fn conectar(c: &Ctx, v: &Principal) {
     let a = v.global::<App>();
     a.set_al_iniciar(sistema::al_iniciar());
+    a.set_animar(sistema::animar());
+    let w = c.v.clone();
+    a.on_cambiar_animar(move |si| {
+        if let (Err(e), Some(v)) = (sistema::poner_animar(si), w.upgrade()) {
+            v.global::<App>().set_animar(!si);
+            avisar(&v, &e, true);
+        }
+    });
 
     // --- Cuentas ---
     let x = c.clone();
